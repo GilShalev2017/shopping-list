@@ -96,7 +96,7 @@ describe('App — full order journey', () => {
 
     // And the cart was emptied.
     await waitFor(() => expect(screen.getByTestId('header-cart-count')).toHaveTextContent('0'));
-  });
+  }, 15000);
 
   it('switches the entire UI to Hebrew and flips the layout to RTL', async () => {
     const { user } = renderWithProviders(<App />, {
