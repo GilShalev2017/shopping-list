@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing Cheat Sheet</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1d1b; --muted: #5f5e59; --line: #e3e0d8; --card: #ffffff;
+    --accent: #2f5d8a; --net: #6b3fa0; --react: #1f7a8c; --nest: #b0303a; --code: #f2efe8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --fg: #ecebe6; --muted: #a3a19a; --line: #34332f; --card: #1f1f1d;
+      --accent: #7fb0e0; --net: #b38ae0; --react: #5cc3d6; --nest: #ef7b84; --code: #2a2926; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 16px; margin: 20px 0 8px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--code);
+    padding: 1px 5px; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid var(--line); }
+  th { background: var(--code); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: #fff; padding: 2px 8px;
+    border-radius: 999px; margin-right: 6px; vertical-align: middle; }
+  .net { background: var(--net); } .react { background: var(--react); } .nest { background: var(--nest); }
+  .project { border-left: 4px solid var(--accent); padding-left: 14px; }
+  .project.p-net { border-color: var(--net); } .project.p-react { border-color: var(--react); }
+  .project.p-nest { border-color: var(--nest); }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 3px 0; }
+  .qa dt { font-weight: 600; margin-top: 12px; }
+  .qa dd { margin: 4px 0 0 0; color: var(--fg); }
+  .note { color: var(--muted); font-size: 13px; }
+  .say { background: var(--code); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  @media print { body { background: #fff; color: #000; } h2 { break-after: avoid; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Shopping List — Testing Cheat Sheet</h1>
+<p class="sub">Interview prep · 3 apps in <code>apps/</code> · catalog-api (.NET) · orders-api (NestJS) · client (React)</p>
+
+<h2>1. The 30-second pitch</h2>
+<div class="say">
+"Each service is tested at three levels: fast unit tests with mocked dependencies, integration tests that boot the real HTTP pipeline with only the database swapped out, and a CI smoke test that starts the whole Docker stack and places a real order. Coverage thresholds (90% lines / 85% branches) are enforced in the two TypeScript apps, so a green run also proves coverage. Every CI job runs without a real database, because each suite replaces only the storage layer."
+</div>
+
+<h2>2. At a glance</h2>
+<div class="scroll">
+<table>
+  <tr><th></th><th><span class="tag net">.NET</span>catalog-api</th><th><span class="tag nest">NestJS</span>orders-api</th><th><span class="tag react">React</span>client</th></tr>
+  <tr><td><b>Role</b></td><td>Categories &amp; products (SQL Server, EF Core)</td><td>Places/stores orders (Elasticsearch or MongoDB)</td><td>Shopping list → checkout → confirmation UI</td></tr>
+  <tr><td><b>Runner</b></td><td>xUnit</td><td>Jest 30 + ts-jest</td><td>Vitest 4 (jsdom)</td></tr>
+  <tr><td><b>Assertions / mocks</b></td><td>FluentAssertions, Moq (<code>MockBehavior.Strict</code>)</td><td>Jest mocks, <code>@nestjs/testing</code>, Supertest</td><td>Testing Library + user-event, jest-dom, MSW</td></tr>
+  <tr><td><b>DB in tests</b></td><td>EF Core <b>InMemory</b> provider</td><td>Fake ES / Mongo clients + <b>InMemoryOrderRepository</b></td><td>No DB; <b>MSW</b> fakes the HTTP APIs</td></tr>
+  <tr><td><b>Integration</b></td><td><code>WebApplicationFactory&lt;Program&gt;</code></td><td>E2E: full <code>AppModule</code> + Supertest</td><td><code>App.test.tsx</code> full journey</td></tr>
+  <tr><td><b>Size</b></td><td>6 test classes, 54 test methods (~58 cases)</td><td>~23 spec files, ~225 tests + <code>it.each</code> expansions</td><td>~25 test files, ~272 tests</td></tr>
+  <tr><td><b>Coverage gate</b></td><td>coverlet collected, no threshold (last local run ≈ 83% lines)</td><td>90 / 90 / 90 / 85 (stmts/lines/funcs/branches)</td><td>90 / 90 / 90 / 85, v8 provider</td></tr>
+  <tr><td><b>Commands</b></td><td><code>dotnet test</code></td><td><code>npm test</code> · <code>npm run test:e2e</code></td><td><code>npm test</code> · <code>npm run test:cov</code></td></tr>
+</table>
+</div>
+
+<h2>3. catalog-api <span class="tag net">.NET / xUnit</span></h2>
+<div class="project p-net">
+<h3>Layers tested</h3>
+<ul>
+  <li><b>Services</b> (<code>CatalogServiceTests</code>, 13): run against a <b>seeded in-memory DbContext</b>. Categories come back sorted by <code>SortOrder</code> even though the seed inserts them out of order. <b>Inactive products are filtered out</b> (the seed includes a "discontinued" item on purpose), and an unknown id throws <code>NotFoundException</code> with the contract message.</li>
+  <li><b>Controllers</b> (5 + 5): <code>Mock&lt;ICatalogService&gt;</code> with <b>Strict</b> behavior, so any call that wasn't set up fails the test. They check for a 200 <code>OkObjectResult</code>, that the <code>CancellationToken</code> is passed through, that <code>NotFoundException</code> bubbles up to the middleware, and that the constructor null-guards.</li>
+  <li><b>Mapping</b> (10): entity → DTO copies every field. The JSON uses <b>camelCase</b> names and <b>lowercase enum strings</b> (<code>"unit":"carton"</code>), tested with <code>[Theory]</code> + <code>[InlineData]</code> across all 5 units.</li>
+  <li><b>Seeder</b> (10): it is <b>idempotent</b> (second run returns false and the counts don't change). There are ≥6 categories and ≥30 products, slugs are unique, and every name has Hebrew and English versions (checked with a <code>ContainsHebrew</code> helper). Prices fall in 0–1000, and each call returns a new object graph.</li>
+  <li><b>Integration</b> (11): <code>CatalogApiFactory : WebApplicationFactory&lt;Program&gt;</code> boots the real pipeline (controllers, JSON options, CORS, exception middleware).</li>
+</ul>
+<h3>Key technique: swapping SQL Server for InMemory</h3>
+<ul>
+  <li>Removes <code>DbContextOptions&lt;T&gt;</code>, the context itself <b>and</b> <code>IDbContextOptionsConfiguration</code>, which would otherwise re-apply <code>UseSqlServer</code>. Then it calls <code>AddDbContext(UseInMemoryDatabase)</code>.</li>
+  <li>Turns off <code>AutoMigrate</code> and <code>SeedData</code> through <code>AddInMemoryCollection</code>, which overrides <code>appsettings.json</code>.</li>
+  <li><code>IClassFixture</code> shares one factory per class. <code>EnsureSeeded()</code> runs once behind a <b>lock</b>.</li>
+  <li><code>TestContextFactory</code> gives every unit test a DB name built from a <b>GUID</b>, so tests never share data.</li>
+</ul>
+<h3>Integration assertions worth quoting</h3>
+<ul>
+  <li>An unknown id returns 404 with <code>application/problem+json</code> <b>ProblemDetails</b> (<code>"Category 99999 was not found."</code>).</li>
+  <li>A non-numeric id returns 404 from <b>routing</b> (route constraint), not from the service.</li>
+  <li>A request from the <b>CORS</b> origin <code>localhost:5173</code> gets <code>Access-Control-Allow-Origin</code> back.</li>
+  <li><code>/health</code> reports <code>healthy</code> + <code>database: connected</code>.</li>
+</ul>
+</div>
+
+<h2>4. orders-api <span class="tag nest">NestJS / Jest</span></h2>
+<div class="project p-nest">
+<h3>Architecture that shapes the tests: ports &amp; adapters</h3>
+<ul>
+  <li>The <code>OrderRepository</code> port sits behind the <code>ORDER_REPOSITORY</code> DI token. It has two real adapters (Elasticsearch, MongoDB) chosen by <code>NOSQL_DRIVER</code>, plus a third in-memory adapter used only by the e2e tests.</li>
+</ul>
+<h3>Star piece: the shared repository contract test</h3>
+<ul>
+  <li><code>describeOrderRepositoryContract(name, createSubject)</code> is <b>one suite</b> that runs against <b>both</b> adapters with the same inputs and expectations: save, findById (unknown id → null), list (newest first, limit/offset, past-the-end page), and a round trip.</li>
+  <li>Each adapter gets a <b>hand-written fake client</b> backed by an array. A "poison pill" id <code>__EXPLODE__</code> triggers the error paths.</li>
+  <li>Driver-specific hooks: ES must write with <code>refresh: 'wait_for'</code> (so a read right after a write finds the document) and sort by <code>createdAt desc</code> with <code>track_total_hits</code>. Mongo must never write <code>_id</code> and must use the <code>{_id:0}</code> projection.</li>
+  <li>A <b>cross-driver equivalence</b> test runs the same operations on both adapters and checks the results are identical, which proves that switching the driver can't change what the API returns.</li>
+  <li>A 5xx from ES must <b>not</b> be treated as "not found"; only a 404 maps to <code>null</code>.</li>
+</ul>
+<h3>Unit tests</h3>
+<ul>
+  <li><b>OrdersService</b> (mocked repo whose <code>save</code> returns its input). Totals are computed on the server. <b>Float rounding</b> is covered with <code>it.each</code> (e.g. 3×19.9 = 59.7, not 59.6999…; 0.1+0.2), and 100 lines of 0.1 must sum to exactly 10. <b>Tamper-proofing</b>: any total sent by the client is ignored. The service generates a ULID id and an <code>ORD-XXXXXX</code> reference, and <code>NotFoundException</code> is thrown only for a null result, never to hide a store error.</li>
+  <li><b>DTO validation</b> (class-validator): runs through <code>describe.each</code> of invalid payloads, checks that <b>every</b> violation is reported, not just the first, and checks that strings are trimmed.</li>
+  <li><b>Mapper</b>: <code>toDomain(toPersistence(x)) === x</code>, including after a JSON round trip. It emits only fields the strict ES mapping allows, turns scaled_float strings back into numbers, and handles null or garbage input without crashing.</li>
+  <li><b>Mapping sync test</b>: <code>orders.mapping.json</code> must equal the embedded fallback. It checks <code>dynamic: strict</code>, <code>nested</code> items, and money stored as <code>scaled_float</code> ×100 (agorot).</li>
+  <li><b>Config</b>: Joi schema fails fast on a bad driver, port or URL, and the defaults match CONTRACT.md.</li>
+  <li><b>Module wiring</b>: <code>PersistenceModule.forRoot</code> binds exactly one implementation per token for each driver.</li>
+  <li><b>Health</b>: returns 503 with the same response shape when the store is down, and <b>never leaks</b> the error detail.</li>
+  <li><b>Resilience</b>: when ES or Mongo is unreachable at startup the app logs the error (checked with <code>jest.spyOn(Logger.prototype,'error')</code>) and <b>keeps running</b>.</li>
+  <li>Utilities: ULID properties (26 chars, no I/L/O/U, sortable, no collisions), <code>round2</code> / <code>sumMoney</code>, and the two-words validator.</li>
+</ul>
+<h3>E2E (<code>test/orders.e2e-spec.ts</code>, Supertest)</h3>
+<ul>
+  <li>Boots the <b>real <code>AppModule</code></b> and uses <code>overrideProvider</code> for 4 tokens only: the repository (in-memory), health, index bootstrap, and the ES connection.</li>
+  <li>Checks <code>POST /api/orders</code> returns 201 with the full response shape (<code>expect.stringMatching(ULID_PATTERN)</code>). Ten invalid payloads each return 400 with a message array. A <code>totalAmount</code> field in the request is rejected with 400 (<code>forbidNonWhitelisted</code>).</li>
+  <li>Read-after-write on GET, an unknown id returns 404, results come newest first, and limit/offset are validated (0, 101, -1, "abc", and an unknown parameter all return 400).</li>
+  <li>The route prefix is enforced: <code>/orders</code> returns 404 while <code>/health</code> sits outside <code>/api</code>.</li>
+  <li><b>OpenAPI tested as a contract</b>: every operation has an id, summary and tag; success and error responses are documented; every property has a description; the validator limits are mirrored into the schema; and the <b>documented examples are POSTed to the live endpoint</b> to confirm they're accepted.</li>
+</ul>
+<h3>Config details</h3>
+<ul>
+  <li><code>collectCoverage: true</code> by default, so <code>npm test</code> <em>always</em> enforces the thresholds (<code>test:watch</code> turns coverage off). <code>main.ts</code> is excluded as the composition root.</li>
+  <li><code>clearMocks</code> + <code>restoreMocks</code>. The Nest Logger is silenced in <code>jest.setup.ts</code> (<code>JEST_VERBOSE_LOGS=1</code> turns it back on).</li>
+  <li>Fixture builders take an optional <code>patch</code> argument: <code>createOrderDto(patch)</code>, <code>orderFixture(patch)</code>.</li>
+</ul>
+</div>
+
+<h2>5. client <span class="tag react">React / Vitest</span></h2>
+<div class="project p-react">
+<h3>Test infrastructure (<code>src/test/</code>)</h3>
+<ul>
+  <li><b>MSW</b> (<code>setupServer</code>) serves happy-path handlers for both APIs. Individual tests use <code>server.use(...)</code> to simulate a 500, a network error or a slow response. <code>onUnhandledRequest: 'error'</code> means no request can slip through unnoticed.</li>
+  <li>The mock POST handler <b>recomputes the totals itself</b>, the same way the real server does.</li>
+  <li><b><code>renderWithProviders</code></b> renders with a <b>real</b> Redux store (optional <code>preloadedState</code>), i18next and a <code>MemoryRouter</code> (<code>route</code>, <code>path</code>, <code>routeState</code>), and returns <code>{ store, user }</code>.</li>
+  <li><b>jsdom gaps are filled</b> in <code>setup.ts</code>: <code>matchMedia</code> is a plain function rather than <code>vi.fn</code> because <code>restoreMocks</code> would strip a mock's implementation; there are also stubs for <code>ResizeObserver</code> and <code>scrollTo</code>. <code>truncation.ts</code> fakes <code>scrollWidth</code> / <code>clientWidth</code> / <code>getBoundingClientRect</code>, since jsdom does no layout.</li>
+  <li>After each test: <code>cleanup</code>, reset the MSW handlers, clear <code>localStorage</code>, and remove <code>dir</code> / <code>lang</code> / <code>data-theme</code>.</li>
+  <li>Vitest 4 gotcha: <code>restoreMocks</code> now affects <code>vi.spyOn</code> only, so <b><code>clearMocks: true</code></b> is added to reset plain <code>vi.fn</code> mocks.</li>
+</ul>
+<h3>What's covered</h3>
+<ul>
+  <li><b>Redux slices (pure)</b>: <code>cartSlice</code> adds or increments, <b>clamps to the maximum</b>, removes a line when quantity reaches 0 or goes negative, keeps insertion order, avoids float drift in the total, and has a selector that builds the orders-API payload. <code>uiSlice</code> cycles theme light → dark → system without mutating state.</li>
+  <li><b>RTK Query APIs</b>: caching (a repeated query doesn't refetch), 500 and network errors come back as errors instead of throwing, 404s are handled, cache tags are set, and the exact request payload is checked.</li>
+  <li><b>Persistence middleware</b>: the cart and UI state are saved to <code>localStorage</code>. On load, corrupt or partly invalid data is ignored field by field, and the app survives <code>localStorage</code> throwing.</li>
+  <li><b>Validation</b>: Hebrew names are accepted, a name needs two words, email rules and max lengths are enforced, all errors are reported together, and input is normalized (trimmed, email lowercased).</li>
+  <li><b>Pages</b>: the checkout page stays quiet until the first submit and then validates live. It sends the form plus the items, <b>empties the cart on success</b>, keeps the cart on failure, disables the button while the request is in flight, and sends the locale. The confirmation page renders straight from router state or fetches the order when opened cold. The shopping list page makes <b>one</b> catalog request, shows retry-on-error, and pre-selects the first category.</li>
+  <li><b>Full journey</b> (<code>App.test.tsx</code>): empty cart → confirmed order. Switching to Hebrew flips the layout to <b>RTL</b>, the theme toggles, the cart survives navigation, and unknown routes redirect.</li>
+  <li><b>i18n bundles</b>: no key missing in either language, no empty strings, the same placeholders in both, and plurals checked in both languages.</li>
+  <li><b>Accessibility is asserted</b>: queries by role, <code>aria-invalid</code>, <code>aria-describedby</code>, <code>role="alert"</code>, <code>aria-pressed</code>, <code>aria-busy</code>, landmarks, a skip link, and accessible names that include the product name.</li>
+  <li>Components: Button, Card, Field, QuantityStepper (clamping, and an emptied field is not NaN), and Tooltip (portal, stays on screen at the window edge, closes on scroll/resize, <code>aria-hidden</code>).</li>
+</ul>
+</div>
+
+<h2>6. CI pipeline (<code>.github/workflows/ci.yml</code>)</h2>
+<div class="grid">
+  <div class="card"><h3>Per-app jobs</h3><ul>
+    <li><b>client</b>: <code>npm ci</code> → lint → typecheck → <code>test:cov</code> → build</li>
+    <li><b>orders-api</b>: <code>npm ci</code> → lint → build → unit (with thresholds) → e2e</li>
+    <li><b>catalog-api</b>: restore → build Release → <code>dotnet test</code></li>
+    <li>No database needed anywhere: every suite replaces only the storage layer.</li>
+  </ul></div>
+  <div class="card"><h3>docker-build</h3><ul>
+    <li>Builds all images from a clean checkout.</li>
+    <li>This is the job that catches a <b>lockfile out of sync</b> with <code>package.json</code>, because the Dockerfiles run <code>npm ci</code>.</li>
+  </ul></div>
+  <div class="card"><h3>smoke (whole-stack test)</h3><ul>
+    <li><code>docker compose up --wait</code> waits for every healthcheck to pass.</li>
+    <li>curls <code>/health</code> on both APIs and confirms the catalog is seeded.</li>
+    <li>Checks the ES mapping is <code>strict</code> and <code>items</code> is <code>nested</code>.</li>
+    <li>POSTs a real order and GETs it back with <code>totalAmount == 13.8</code>.</li>
+    <li>Dumps container logs on failure, and always runs <code>down -v</code>.</li>
+  </ul></div>
+</div>
+
+<h2>7. Patterns to name in the interview</h2>
+<div class="scroll">
+<table>
+  <tr><th>Pattern</th><th>Where</th><th>Why it matters</th></tr>
+  <tr><td>Test pyramid</td><td>All 3</td><td>Many fast unit tests, fewer integration/e2e tests, one full-stack smoke test</td></tr>
+  <tr><td>Swap only the storage layer</td><td>WebApplicationFactory, <code>overrideProvider</code>, MSW</td><td>Tests the real routing, validation and serialization without needing infrastructure</td></tr>
+  <tr><td>Contract tests</td><td>orders-api repository suite, OpenAPI tests</td><td>One spec for every implementation, so the docs can't drift from the code</td></tr>
+  <tr><td>Test data builders</td><td><code>orderFixture(patch)</code>, <code>makeProduct(overrides)</code>, <code>TestContextFactory</code></td><td>Readable tests: each one overrides only what it cares about</td></tr>
+  <tr><td>Data-driven tests</td><td><code>it.each</code>, <code>describe.each</code>, <code>[Theory]/[InlineData]</code></td><td>Covers edge cases like float rounding, units and invalid payloads cheaply</td></tr>
+  <tr><td>Strict mocks</td><td>Moq <code>MockBehavior.Strict</code></td><td>Unexpected calls fail loudly</td></tr>
+  <tr><td>Test isolation</td><td>GUID DB names, <code>repository.clear()</code>, <code>resetHandlers</code>, <code>clearMocks</code></td><td>No test depends on another; order doesn't matter</td></tr>
+  <tr><td>Test behavior, not implementation</td><td>Testing Library queries by role</td><td>Refactor-safe, and covers accessibility as a side effect</td></tr>
+  <tr><td>Security / integrity tests</td><td>Tampered totals, <code>forbidNonWhitelisted</code>, no error-detail leak</td><td>The server is the source of truth for money</td></tr>
+  <tr><td>Error-path tests</td><td>Poison-pill ids, 5xx ≠ 404, unreachable store</td><td>Failures are neither swallowed nor crash the app</td></tr>
+  <tr><td>Coverage as a gate</td><td>Jest / Vitest thresholds</td><td>A green build also proves coverage</td></tr>
+</table>
+</div>
+
+<h2>8. Likely questions — short answers</h2>
+<dl class="qa">
+  <dt>Why not test against a real database?</dt>
+  <dd>Speed and determinism in CI. What's real is the HTTP pipeline, validation and serialization, and the real databases are exercised by the Docker smoke job. <span class="note">The trade-off: EF InMemory isn't relational (no FK enforcement, no SQL translation). Testcontainers would close that gap.</span></dd>
+  <dt>How do you know the Mongo and Elasticsearch adapters behave the same?</dt>
+  <dd>One shared contract suite runs against both, plus a cross-driver test that checks both return identical results for the same sequence of operations.</dd>
+  <dt>How did you handle money / floating point?</dt>
+  <dd>Totals are computed on the server with <code>round2</code>. <code>it.each</code> covers known IEEE-754 traps (3×19.9, 0.1×3), and 100 × 0.1 must equal exactly 10. ES stores money as <code>scaled_float</code> ×100.</dd>
+  <dt>What stops a client from sending its own price total?</dt>
+  <dd>The whitelist validation pipe rejects unknown fields with 400 (tested in e2e), and the service recomputes totals anyway (tested in unit tests).</dd>
+  <dt>Why MSW instead of mocking fetch or the hooks?</dt>
+  <dd>MSW intercepts at the network level, so the real RTK Query code (caching, error handling) runs. It fails on any unhandled request, and each test can override a handler to simulate a failure.</dd>
+  <dt>Why does <code>renderWithProviders</code> use a real store?</dt>
+  <dd>The tests exercise the same wiring as production and can check real state changes (e.g. the cart is emptied after checkout).</dd>
+  <dt>What wouldn't you catch?</dt>
+  <dd>Real layout and CSS (jsdom does no layout, so truncation is stubbed), cross-browser behavior, and relational DB constraints. Next steps: Playwright end-to-end tests, visual regression, Testcontainers, and a coverage threshold for .NET.</dd>
+  <dt>How are flaky tests avoided?</dt>
+  <dd>Deterministic seeds, a unique DB per test, handlers reset after each test, a fake <code>matchMedia</code>, a 2 ms gap between creates so ordering is deterministic, and explicit async assertions (<code>findBy</code>, <code>resolves</code>/<code>rejects</code>).</dd>
+</dl>
+
+<p class="note" style="margin-top:32px">Test counts come from scanning the source (<code>it</code>/<code>test</code>/<code>[Fact]</code>/<code>[Theory]</code>). Parameterised cases add more at runtime.</p>
+</main>
+</body>
+</html>

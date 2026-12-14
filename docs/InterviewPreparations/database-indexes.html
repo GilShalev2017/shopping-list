@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Database indexes created by the project</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; line-height: 1.6; margin: 32px; color: #222 }
+    pre, code { background: #f6f8fa; padding: 4px 6px; border-radius: 4px }
+    h1,h2 { color: #111 }
+    .paths { font-size: 0.95rem; color: #444; margin-bottom: 12px }
+    .card { border: 1px solid #e1e4e8; padding: 16px; border-radius: 8px; background: #fff }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Database indexes created by the project</h1>
+
+    <h2>Relational (Catalog API — EF Core)</h2>
+    <div class="paths">Files: <code>apps/catalog-api/src/CatalogApi/Infrastructure/Persistence/Configurations/CategoryConfiguration.cs</code> and <code>apps/catalog-api/src/CatalogApi/Infrastructure/Persistence/Configurations/ProductConfiguration.cs</code></div>
+
+    <h3>Categories table (Categories)</h3>
+    <ul>
+      <li>Primary key on <code>Id</code> (created by <code>HasKey</code>) — implicit index (clustered on SQL Server).</li>
+      <li>Unique index on <code>Slug</code> (<code>HasIndex(...).IsUnique()</code>) — enforces unique slugs and speeds lookups by slug.</li>
+      <li>Non‑unique index on <code>SortOrder</code> (<code>HasIndex(...)</code>) — speeds queries that sort or filter by <code>SortOrder</code>.</li>
+    </ul>
+
+    <h3>Products table (Products)</h3>
+    <ul>
+      <li>Primary key on <code>Id</code> — implicit index.</li>
+      <li>Unique index on <code>Slug</code> — enforces unique product slugs and optimizes slug lookup.</li>
+      <li>Non‑unique index on <code>CategoryId</code> — improves performance for queries filtering by category and for FK joins.</li>
+      <li>Foreign key <code>CategoryId</code> → <code>Categories.Id</code> with cascade delete; the <code>CategoryId</code> index supports efficient FK operations.</li>
+    </ul>
+
+    <p><strong>Note:</strong> EF Core / the database provider automatically creates the primary key index; the other indexes are explicitly defined via <code>HasIndex</code>.</p>
+
+    <h2>NoSQL (Orders API — MongoDB)</h2>
+    <div class="paths">File: <code>apps/orders-api/src/persistence/mongodb/mongo.provider.ts</code></div>
+
+    <h3>Orders collection indexes (created with <code>createIndexes</code>)</h3>
+    <ul>
+      <li><code>createdAt</code> descending: <code>{ createdAt: -1 }</code>, name <code>orders_createdAt_desc</code> — supports newest‑first listing/sorting.</li>
+      <li><code>id</code> ascending, unique: <code>{ id: 1 }</code>, name <code>orders_id_unique</code>, <code>unique: true</code> — enforces uniqueness and speeds id lookup.</li>
+      <li><code>reference</code> ascending: <code>{ reference: 1 }</code>, name <code>orders_reference</code> — speeds lookup by human reference.</li>
+    </ul>
+
+    <h2>Why these indexes exist</h2>
+    <ul>
+      <li>Enforce data constraints where needed (unique slugs, unique order id).</li>
+      <li>Optimize common access patterns: lookups by slug / id / reference, listing newest orders first (<code>createdAt</code> desc), and filtering/joining products by <code>CategoryId</code> or ordering by <code>SortOrder</code>.</li>
+    </ul>
+  </main>
+</body>
+</html>

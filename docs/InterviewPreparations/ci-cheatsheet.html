@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI Cheat Sheet</title>
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --fg: #1f1f1f;
+    --muted: #5f5f5f;
+    --accent: #2f6fb4;
+    --ok: #2e7d4f;
+    --warn: #b4462f;
+    --code-bg: #f1eee9;
+    --card: #ffffff;
+    --border: #e2ddd5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1a19;
+      --fg: #e8e6e3;
+      --muted: #a39f99;
+      --accent: #7fb0e8;
+      --ok: #7fcf9c;
+      --warn: #e98b72;
+      --code-bg: #262422;
+      --card: #222120;
+      --border: #3a3734;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a19;
+    --fg: #e8e6e3;
+    --muted: #a39f99;
+    --accent: #7fb0e8;
+    --ok: #7fcf9c;
+    --warn: #e98b72;
+    --code-bg: #262422;
+    --card: #222120;
+    --border: #3a3734;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 36px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 12px; }
+  .lede { color: var(--muted); margin: 0 0 20px; }
+  code {
+    font: 0.88em ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  a { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 1rem; }
+  .card .job { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card li { margin-bottom: 4px; }
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .pill {
+    border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; white-space: nowrap;
+  }
+  .arrow { color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .gap { color: var(--warn); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CI Cheat Sheet</h1>
+  <p class="lede">
+    GitHub Actions · <a href="../.github/workflows/ci.yml">.github/workflows/ci.yml</a>
+  </p>
+
+  <h2>When it runs</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Trigger</th><th>Meaning</th></tr>
+      <tr><td><code>push</code> to <code>main</code></td><td>Every commit that lands on main.</td></tr>
+      <tr><td><code>pull_request</code> to <code>main</code></td><td>Every PR opened against main, and every new push to it.</td></tr>
+      <tr><td><code>workflow_dispatch</code></td><td>Manual “Run workflow” button in the Actions tab.</td></tr>
+      <tr><td><code>concurrency</code> + <code>cancel-in-progress</code></td><td>A newer push to the same ref cancels the run that's still in progress.</td></tr>
+    </table>
+  </div>
+  <p>
+    The triggers apply to <strong>all five jobs</strong>, <code>smoke</code> included. A push to any other
+    branch, without a PR, does not trigger CI.
+  </p>
+
+  <h2>Job order</h2>
+  <div class="flow">
+    <span class="pill">client</span>
+    <span class="pill">orders-api</span>
+    <span class="pill">catalog-api</span>
+    <span class="pill">docker-build</span>
+    <span class="arrow">→</span>
+    <span class="pill">smoke</span>
+  </div>
+  <p>
+    The first four jobs run in parallel. <code>smoke</code> has <code>needs: docker-build</code>, so it starts
+    only after the images build and is skipped if they don't.
+  </p>
+
+  <h2>What each job checks</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Client</h3>
+      <div class="job"><code>client</code> · Node 22 · <code>apps/client</code></div>
+      <ul>
+        <li><code>npm ci</code> (fails if the lockfile is out of sync)</li>
+        <li>Lint</li>
+        <li>Type-check</li>
+        <li>Tests with coverage thresholds</li>
+        <li>Production build</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Orders API</h3>
+      <div class="job"><code>orders-api</code> · Node 22 · <code>apps/orders-api</code></div>
+      <ul>
+        <li><code>npm ci</code>, lint, build</li>
+        <li>Unit tests with coverage thresholds</li>
+        <li>End-to-end tests (in-memory repository, so no database needed)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Catalog API</h3>
+      <div class="job"><code>catalog-api</code> · .NET 10 · <code>apps/catalog-api</code></div>
+      <ul>
+        <li><code>setup-dotnet</code> installs the SDK</li>
+        <li>Restore, then a Release build</li>
+        <li>xUnit tests (EF Core in-memory, so no SQL Server needed)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Docker images</h3>
+      <div class="job"><code>docker-build</code></div>
+      <ul>
+        <li><code>docker compose --profile apps build</code></li>
+        <li>Builds all three images from a clean checkout</li>
+        <li>Catches lockfile drift, because the Dockerfiles run <code>npm ci</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Smoke test</h3>
+      <div class="job"><code>smoke</code> · needs <code>docker-build</code></div>
+      <ul>
+        <li>Starts the full stack with <code>up --wait</code> (all health checks must pass)</li>
+        <li>Catalog is healthy and seeded</li>
+        <li>Orders API store is connected</li>
+        <li>ES mapping is <code>strict</code> and <code>items</code> is <code>nested</code></li>
+        <li>POSTs an order, GETs it back, checks the total is 13.8</li>
+        <li>Client page is served on <code>:8080</code></li>
+        <li>Dumps logs on failure, always tears down</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Covered vs. not yet</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Item</th><th>Status</th></tr>
+      <tr><td>All three test suites on every push/PR to main</td><td class="ok">Done</td></tr>
+      <tr><td>All three images built on every push/PR to main</td><td class="ok">Done</td></tr>
+      <tr><td>Full-stack smoke test, including a real order round trip</td><td class="ok">Done</td></tr>
+      <tr><td>Smoke test with <code>NOSQL_DRIVER=mongodb</code> (only Elasticsearch is exercised)</td><td class="gap">Gap</td></tr>
+      <tr><td>Publishing images to a registry (e.g. GitHub's container registry) and deploying</td><td class="gap">Gap</td></tr>
+      <tr><td>Authentication and an ownership check on orders (application-level, not CI)</td><td class="gap">Gap</td></tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>

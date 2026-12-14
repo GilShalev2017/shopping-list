@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Infra Cheat Sheet</title>
+<style>
+  :root {
+    --bg: #fafaf9; --fg: #1c1917; --muted: #57534e; --line: #e7e5e4;
+    --card: #ffffff; --accent: #0f766e; --code-bg: #f1f5f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141414; --fg: #e7e5e4; --muted: #a8a29e; --line: #2e2e2e;
+      --card: #1c1c1c; --accent: #5eead4; --code-bg: #242a29;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141414; --fg: #e7e5e4; --muted: #a8a29e; --line: #2e2e2e;
+    --card: #1c1c1c; --accent: #5eead4; --code-bg: #242a29;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 28px 0 8px; color: var(--accent); }
+  p.sub { margin: 0 0 18px; color: var(--muted); }
+  code {
+    font: 12.5px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--code-bg); padding: 1px 5px; border-radius: 4px;
+  }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .flow {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; font: 13px/1.7 ui-monospace, Consolas, monospace; overflow-x: auto;
+  }
+  tr.hit td { background: var(--code-bg); }
+  .say {
+    margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+    background: var(--card); border-radius: 0 8px 8px 0;
+  }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 4px 0; }
+  @media print { body { background: #fff; color: #000; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Client test infrastructure</h1>
+  <p class="sub">Vitest + React Testing Library + MSW, in <code>apps/client/src/test/</code>, as used by <code>App.test.tsx</code></p>
+
+  <h2>Files and roles</h2>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>File</th><th>Role</th><th>Key detail</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>vite.config.ts</code> (<code>test:</code>)</td>
+        <td>Test runner config</td>
+        <td><code>environment: 'jsdom'</code> (fake browser DOM), <code>setupFiles</code> → setup.ts, <code>restoreMocks</code> + <code>clearMocks</code> reset spies between tests</td>
+      </tr>
+      <tr>
+        <td><code>setup.ts</code></td>
+        <td>Global lifecycle, runs before every test file</td>
+        <td>Starts MSW (<code>onUnhandledRequest: 'error'</code>). After each test it runs <code>cleanup()</code> and <code>resetHandlers()</code>, then clears localStorage and the <code>&lt;html&gt;</code> attrs. Polyfills <code>matchMedia</code>, <code>scrollTo</code> and <code>ResizeObserver</code>, which jsdom lacks</td>
+      </tr>
+      <tr>
+        <td><code>server.ts</code></td>
+        <td>The fake backend</td>
+        <td><code>setupServer(...handlers)</code> from <code>msw/node</code>, a single shared instance. Tests import it to call <code>server.use()</code></td>
+      </tr>
+      <tr>
+        <td><code>handlers.ts</code></td>
+        <td>Default happy-path API responses</td>
+        <td>Fakes catalog GETs (categories, category by id, products) and orders (POST and GETs). The POST recomputes totals like the real server. Tests override a handler per test with <code>server.use(...)</code></td>
+      </tr>
+      <tr>
+        <td><code>fixtures.ts</code></td>
+        <td>Test data</td>
+        <td><code>milk</code>, <code>cottage</code>, <code>banana</code>, <code>categories</code>, <code>orderFixture</code>. Factories <code>makeProduct</code>, <code>makeCartItem</code> and <code>makeCartState</code> take overrides. <code>uiState(locale, theme)</code> gives a preloaded UI slice</td>
+      </tr>
+      <tr>
+        <td><code>renderWithProviders.tsx</code></td>
+        <td>Custom <code>render()</code></td>
+        <td>Wraps the UI in the <b>real</b> Redux store, <code>I18nextProvider</code> and <code>MemoryRouter</code>. Options: <code>preloadedState</code>, <code>route</code>, <code>path</code>, <code>routeState</code>. Returns <code>{ store, user, ...RTL }</code></td>
+      </tr>
+      <tr>
+        <td><code>truncation.ts</code></td>
+        <td>Layout stubs, not used by App.test</td>
+        <td>jsdom does no layout, so widths are 0. <code>mockTruncation()</code> spies on <code>scrollWidth</code>/<code>clientWidth</code>, and <code>mockTriggerRect()</code> stubs <code>getBoundingClientRect</code></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>How a test flows</h2>
+  <div class="flow">
+    setup.ts → server.listen()<br>
+    test → server.use(override)? → renderWithProviders(&lt;App/&gt;, { preloadedState })<br>
+    &nbsp;&nbsp;→ RTK Query fetch() → MSW intercepts → handler returns fixtures<br>
+    &nbsp;&nbsp;→ findByTestId waits → user.click/type → assert<br>
+    afterEach → cleanup + resetHandlers + clear storage/DOM attrs
+  </div>
+
+  <h2>What kind of test is App.test.tsx?</h2>
+  <p style="margin:0 0 10px">It's <b>automated</b>: code drives the UI and checks the results with no manual clicking, it runs with <code>npm test</code>, and CI runs it on every push (<code>npm run test:cov</code> in <code>ci.yml</code>).</p>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>Type</th><th>What's real</th><th>App.test.tsx?</th></tr></thead>
+    <tbody>
+      <tr><td>Unit</td><td>One function or component, with its dependencies mocked</td><td>No, it uses too many real pieces</td></tr>
+      <tr class="hit"><td>Integration (component)</td><td>Real store, router, i18n, RTK Query and all screens together; only the network is faked</td><td><b>Yes, this is the best fit</b></td></tr>
+      <tr><td>End-to-end (E2E)</td><td>A real browser and the real backend services and DB (Playwright / Cypress)</td><td>No: the browser is jsdom and the backend is MSW</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul style="margin-top:10px">
+    <li>The file's comment calls it an "end-to-end journey", but strictly it's a <b>frontend integration test written as a user journey</b>. The <i>flow</i> runs end to end; the <i>system</i> doesn't.</li>
+    <li><b>jsdom ≠ browser:</b> there's no layout or CSS rendering, which is why setup.ts needs polyfills.</li>
+    <li><b>MSW ≠ backend:</b> contract drift between the client and the real .NET or NestJS APIs wouldn't be caught here.</li>
+  </ul>
+  <p class="say"><b>Say:</b> "It's an automated integration test. It renders the whole app with the real Redux store, router and RTK Query, mocks only at the network boundary with MSW, and runs in CI. It isn't a true E2E test, because there's no real browser and no real backend."</p>
+
+  <h2>Backend "e2e" tests (Orders API and Catalog API)</h2>
+  <p style="margin:0 0 10px">Both services have API-level tests that boot the <b>real HTTP pipeline</b> and send real HTTP requests, with <b>only the database swapped</b> for an in-memory one.</p>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>App</th><th>File / run</th><th>What's real</th><th>What's faked</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Orders API<br><span style="font-weight:400;color:var(--muted)">NestJS, labeled <b>e2e</b></span></td>
+        <td><code>test/orders.e2e-spec.ts</code><br>config <code>test/jest-e2e.json</code><br><code>npm run test:e2e</code> (its own CI step)</td>
+        <td>The full <code>AppModule</code> via <code>Test.createTestingModule</code> + <code>configureApp</code> (<code>/api</code> prefix, validation pipe, Swagger). HTTP via <b>supertest</b></td>
+        <td><code>ORDER_REPOSITORY</code> becomes <code>InMemoryOrderRepository</code>; the Elasticsearch connection, index bootstrap and health indicator are stubbed</td>
+      </tr>
+      <tr>
+        <td>Catalog API<br><span style="font-weight:400;color:var(--muted)">.NET, labeled <b>Integration</b></span></td>
+        <td><code>tests/CatalogApi.Tests/Integration/CatalogEndpointsTests.cs</code><br><code>dotnet test</code></td>
+        <td>The real <code>Program</code> pipeline via <code>WebApplicationFactory&lt;Program&gt;</code> (controllers, JSON options, CORS, exception middleware). HTTP via <code>HttpClient</code></td>
+        <td>SQL Server is replaced by the <b>EF Core InMemory</b> provider, and the test seeds its own data</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <ul style="margin-top:10px">
+    <li><b>Orders covers:</b> POST (totals, locale default, 400 validation, <code>/api</code> prefix), GET by id (read-after-write, 404), list (pagination, newest first), <code>/health</code> (503 when the store is down), and OpenAPI docs matching the real behavior.</li>
+    <li><b>Catalog covers:</b> health, <code>/categories</code>, <code>/categories/{id}</code> (404 ProblemDetails), <code>/products</code> with and without the category filter, CORS for the client origin, and the unit enum contract.</li>
+  </ul>
+
+  <h2>All three at a glance</h2>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>App</th><th>File</th><th>Label</th><th>Real</th><th>Faked</th></tr></thead>
+    <tbody>
+      <tr><td>Client</td><td><code>App.test.tsx</code></td><td>"journey"</td><td>UI, store, router, RTK Query</td><td>Browser (jsdom) and backend (MSW)</td></tr>
+      <tr><td>Orders API</td><td><code>test/orders.e2e-spec.ts</code></td><td>e2e</td><td>NestJS app + HTTP</td><td>Elasticsearch/Mongo → in-memory repository</td></tr>
+      <tr><td>Catalog API</td><td><code>Integration/CatalogEndpointsTests.cs</code></td><td>Integration</td><td>ASP.NET pipeline + HTTP</td><td>SQL Server → EF InMemory</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="say"><b>Say:</b> "Each service has API-level end-to-end tests that go from the HTTP request to the response with the database faked. Nothing runs all three services together with a real browser and real DBs. Playwright against docker-compose would be the next layer to add."</p>
+
+  <h2>Interview one-liners</h2>
+  <ul>
+    <li><b>Why MSW instead of mocking fetch or RTK hooks?</b> It intercepts at the network layer, so the real store, RTK Query cache and serialization all run. The tests mock the backend, not the client code.</li>
+    <li><b>Why <code>onUnhandledRequest: 'error'</code>?</b> A request with no handler fails the test, so no test can quietly depend on a real backend.</li>
+    <li><b>Why a real store instead of a mock store?</b> Reducers, middleware and RTK Query get tested exactly as they're wired in production.</li>
+    <li><b>Why <code>resetHandlers()</code> after each test?</b> It removes the per-test <code>server.use</code> overrides, which keeps tests isolated.</li>
+    <li><b>Why <code>findBy*</code> rather than <code>getBy*</code>?</b> Data arrives asynchronously, and <code>findBy</code> retries until the element appears.</li>
+    <li><b>Why <code>userEvent</code> rather than <code>fireEvent</code>?</b> It simulates real user behavior: focus, the keystroke sequence, pointer events.</li>
+    <li><b>Why polyfills?</b> jsdom lacks <code>matchMedia</code>, <code>ResizeObserver</code>, <code>scrollTo</code> and layout, so the shims keep components from crashing and keep results deterministic.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MongoDB vs Elasticsearch</title>
+<style>
+  :root {
+    --bg: #fbfaf8; --fg: #1f2328; --muted: #5b636d; --line: #e3e0da;
+    --code-bg: #f1efea; --accent: #2f6f5e; --head-bg: #f1efea;
+    --pro: #2f6f3e; --con: #a33a2b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191c; --fg: #e6e6e3; --muted: #9aa1a9; --line: #2c3036;
+      --code-bg: #22252a; --accent: #7cc4ad; --head-bg: #22252a;
+      --pro: #7fcf8f; --con: #f08c7c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191c; --fg: #e6e6e3; --muted: #9aa1a9; --line: #2c3036;
+    --code-bg: #22252a; --accent: #7cc4ad; --head-bg: #22252a;
+    --pro: #7fcf8f; --con: #f08c7c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 12px; color: var(--accent); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  thead th { background: var(--head-bg); font-weight: 600; }
+  tbody th { font-weight: 600; white-space: nowrap; }
+  ul { padding-left: 20px; margin: 0; }
+  li { margin: 3px 0; }
+  .pro { color: var(--pro); font-weight: 600; }
+  .con { color: var(--con); font-weight: 600; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .88em;
+         background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  p { margin: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MongoDB vs Elasticsearch</h1>
+  <p class="sub">Pros and cons of each as the orders store in the shopping-list project.</p>
+
+  <h2>Pros and cons</h2>
+  <div class="scroll">
+  <table>
+    <thead>
+      <tr><th></th><th>MongoDB</th><th>Elasticsearch</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th class="pro">Pros</th>
+        <td><ul>
+          <li>Built to be the main data store: transactions, and writes are durable</li>
+          <li>A saved document can be read back immediately</li>
+          <li>Changes a single field in place, which makes updates cheap</li>
+          <li>Simple to run, and uses little memory</li>
+          <li>Flexible queries and an aggregation pipeline</li>
+        </ul></td>
+        <td><ul>
+          <li>Full-text search: word variants, typo tolerance, relevance ranking</li>
+          <li>Language analysers, including Hebrew and English</li>
+          <li>Indexes every field automatically</li>
+          <li>Fast totals and statistics over large data</li>
+          <li>Kibana dashboards come with it</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <th class="con">Cons</th>
+        <td><ul>
+          <li>Indexes only the fields you declare; other fields need a full scan</li>
+          <li>Basic text search only, with weak relevance ranking</li>
+          <li>Analytics over large data are slower than in ES</li>
+        </ul></td>
+        <td><ul>
+          <li>Near real-time: new documents become searchable after about 1 second</li>
+          <li>No transactions, so it's a poor main data store</li>
+          <li>Every update rewrites the whole document</li>
+          <li>Uses a lot of memory and is harder to run</li>
+          <li>Changing a field's type means reindexing</li>
+        </ul></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Side by side</h2>
+  <div class="scroll">
+  <table>
+    <thead>
+      <tr><th>Need</th><th>MongoDB</th><th>Elasticsearch</th></tr>
+    </thead>
+    <tbody>
+      <tr><th>Find orders by customer (exact match)</th><td>Fast, if indexed</td><td>Fast</td></tr>
+      <tr><th>"Orders mentioning pistachio"</th><td>Basic</td><td><span class="pro">Strong</span></td></tr>
+      <tr><th>Read right after write</th><td><span class="pro">Immediate</span></td><td>About 1s, unless <code>refresh: 'wait_for'</code></td></tr>
+      <tr><th>Transactions</th><td><span class="pro">Yes</span></td><td><span class="con">No</span></td></tr>
+      <tr><th>Frequent updates</th><td><span class="pro">Cheap</span></td><td>Costly</td></tr>
+      <tr><th>Analytics and dashboards</th><td>OK</td><td><span class="pro">Strong</span></td></tr>
+      <tr><th>Running it</th><td><span class="pro">Simple, light</span></td><td>Heavy</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>In this project</h2>
+  <ul>
+    <li>The API only saves an order, gets one by id, and lists orders. Both databases do this equally well.</li>
+    <li>MongoDB indexes only <code>createdAt</code>, <code>id</code> and <code>reference</code> (<code>mongo.provider.ts:80</code>). Searching by customer would need one more index.</li>
+    <li>Elasticsearch is the default because the assignment asked for it, not because these operations need it.</li>
+    <li><strong>Typical production setup:</strong> MongoDB (or SQL) as the main store, with Elasticsearch as a search index fed from it.</li>
+  </ul>
+</main>
+</body>
+</html>

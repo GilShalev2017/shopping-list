@@ -1,0 +1,4 @@
+Tests - V
+new virgin deployment - V
+Swap to Mongo - V at the level of the root !
+Viewers to SQL-V MONGO ES-V

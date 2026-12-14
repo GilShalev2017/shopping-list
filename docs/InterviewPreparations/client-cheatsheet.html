@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Cheat Sheet</title>
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --fg: #1f1f1f;
+    --muted: #5f5f5f;
+    --accent: #2f6fb4;
+    --accent-soft: #e6eef8;
+    --ok: #2e7d4f;
+    --warn: #b4462f;
+    --code-bg: #f1eee9;
+    --card: #ffffff;
+    --border: #e2ddd5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1a19;
+      --fg: #e8e6e3;
+      --muted: #a39f99;
+      --accent: #7fb0e8;
+      --accent-soft: #23303f;
+      --ok: #7fcf9c;
+      --warn: #e98b72;
+      --code-bg: #262422;
+      --card: #222120;
+      --border: #3a3734;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a19;
+    --fg: #e8e6e3;
+    --muted: #a39f99;
+    --accent: #7fb0e8;
+    --accent-soft: #23303f;
+    --ok: #7fcf9c;
+    --warn: #e98b72;
+    --code-bg: #262422;
+    --card: #222120;
+    --border: #3a3734;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 940px; margin: 0 auto; padding: 36px 16px 80px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; }
+  h2 {
+    font-size: 1.3rem; margin: 48px 0 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  h3 { font-size: 1.02rem; margin: 22px 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 20px; }
+  code {
+    font: 0.87em ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 0.92em;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+  .c { color: var(--muted); }
+  a { color: var(--accent); }
+  nav.toc {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 18px;
+  }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 24px; }
+  nav.toc li { margin: 2px 0; break-inside: avoid; }
+  @media (max-width: 600px) { nav.toc ol { columns: 1; } }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .say {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 14px 0;
+  }
+  .say::before { content: "Say it like this: "; font-weight: 600; }
+  .note {
+    border-left: 4px solid var(--warn);
+    background: var(--card);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 14px 0;
+  }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+  .steps > li {
+    counter-increment: step;
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px 12px 52px;
+    margin-bottom: 10px;
+  }
+  .steps > li::before {
+    content: counter(step);
+    position: absolute; left: 14px; top: 12px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: var(--bg);
+    font-weight: 700; font-size: 0.85rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .steps pre { margin: 8px 0 0; }
+  .where { color: var(--muted); font-size: 0.85rem; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 12px 0; }
+  .box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 0.88rem; flex: 1 1 140px;
+  }
+  .box b { display: block; margin-bottom: 2px; }
+  .arrow { align-self: center; color: var(--muted); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card h3 { margin-top: 0; }
+  .tree { font: 0.9em ui-monospace, "Cascadia Code", Consolas, monospace; line-height: 1.7; }
+  details { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; margin-bottom: 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Client Cheat Sheet</h1>
+  <p class="lede">
+    React 19 · Redux Toolkit 2 + RTK Query · React Router 7 · i18next · Vitest + Testing Library + MSW<br>
+    <code>apps/client/src</code>, written to prepare for defending the code in an interview.
+  </p>
+
+  <nav class="toc">
+    <ol>
+      <li><a href="#big-picture">The big picture</a></li>
+      <li><a href="#react-basics">React basics, as used here</a></li>
+      <li><a href="#routing">Routing (pages and navigation)</a></li>
+      <li><a href="#redux">The Redux store (main section)</a></li>
+      <li><a href="#send-order">Path: sending an order</a></li>
+      <li><a href="#response">Path: where the response is kept</a></li>
+      <li><a href="#navigate">Path: getting to the confirmation screen</a></li>
+      <li><a href="#tests">App.test.tsx explained</a></li>
+      <li><a href="#qa">Likely interview questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ================================================================ -->
+  <h2 id="big-picture">1. The big picture</h2>
+
+  <p>The app has three screens and talks to two servers:</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>URL</th><th>Page component</th><th>What it does</th><th>Server it calls</th></tr>
+      <tr><td><code>/</code></td><td><code>ShoppingListPage</code></td><td>Pick a category, then a product, then a quantity. Add it to the cart.</td><td>Catalog API (.NET) <code>GET /api/categories</code></td></tr>
+      <tr><td><code>/checkout</code></td><td><code>CheckoutPage</code></td><td>Name, address, email form plus the cart summary. Confirm.</td><td>Orders API (NestJS) <code>POST /api/orders</code></td></tr>
+      <tr><td><code>/orders/:orderId</code></td><td><code>OrderConfirmationPage</code></td><td>The receipt.</td><td>Orders API <code>GET /api/orders/:id</code>, only when opened fresh</td></tr>
+    </table>
+  </div>
+
+  <h3>How the app starts: <code>main.tsx</code></h3>
+  <p>The app is wrapped in <em>providers</em>. A provider makes something available to every component below it, without passing it down by hand.</p>
+<pre><code>&lt;StrictMode&gt;                         <span class="c">// dev-only extra checks</span>
+  &lt;Provider store={store}&gt;           <span class="c">// Redux: any component can read/dispatch</span>
+    &lt;I18nextProvider i18n={i18n}&gt;    <span class="c">// translations: t('cart.total')</span>
+      &lt;BrowserRouter&gt;                <span class="c">// URL ↔ page</span>
+        &lt;App /&gt;                      <span class="c">// the routes live here</span></code></pre>
+  <div class="say">
+    “main.tsx builds the provider tree once: Redux store, i18n, router. Everything below can use hooks such as
+    <code>useAppSelector</code>, <code>useTranslation</code> and <code>useNavigate</code>, with no prop-drilling.”
+  </div>
+
+  <h3>Folder map</h3>
+  <div class="tree">
+    app/        store.ts · hooks.ts · persistence.ts &nbsp;<span class="c">← Redux wiring</span><br>
+    features/   cart/ · catalog/ · orders/ · ui/ &nbsp;<span class="c">← one folder per feature: slice/API + its components</span><br>
+    pages/      ShoppingListPage · CheckoutPage · OrderConfirmationPage<br>
+    components/ layout/AppLayout · ui/Button, Card, Field… &nbsp;<span class="c">← dumb, reusable building blocks</span><br>
+    i18n/       en.json · he.json<br>
+    test/       renderWithProviders · MSW server + handlers · fixtures
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="react-basics">2. React basics, as used here</h2>
+
+  <div class="table-wrap">
+    <table>
+      <tr><th>Concept</th><th>One-line meaning</th><th>Where to point at in this code</th></tr>
+      <tr><td><b>Component</b></td><td>A function that returns JSX (what to draw).</td><td><code>export const CartPanel = () =&gt; { … return &lt;Card&gt;…&lt;/Card&gt; }</code></td></tr>
+      <tr><td><b>Props</b></td><td>Inputs a parent passes to a child, read-only for the child.</td><td><code>&lt;ProductPicker categories={categories} selectedCategoryId={…} onCategoryChange={…} /&gt;</code></td></tr>
+      <tr><td><b>State: <code>useState</code></b></td><td>Data that belongs to one component. Changing it re-renders that component.</td><td>CheckoutPage: <code>const [customer, setCustomer] = useState(EMPTY_CUSTOMER)</code></td></tr>
+      <tr><td><b>Lifting state up</b></td><td>When two siblings need the same value, keep it in their parent and pass it down.</td><td><code>selectedCategoryId</code> lives in ShoppingListPage, shared by ProductPicker and ProductGrid.</td></tr>
+      <tr><td><b>Controlled input</b></td><td>The input's value comes from state, and typing calls a setter.</td><td><code>value={customer.fullName} onChange={(e) =&gt; setField('fullName')(e.target.value)}</code></td></tr>
+      <tr><td><b>Effect: <code>useEffect</code></b></td><td>Run side effects (timers, DOM, subscriptions) after render, when dependencies change.</td><td>CartPanel clears the “just added” highlight after 900 ms. <code>useAppearance</code> sets <code>dir</code>, <code>lang</code> and <code>data-theme</code> on <code>&lt;html&gt;</code>.</td></tr>
+      <tr><td><b>Effect cleanup</b></td><td>The function returned from an effect runs before the next run, and on unmount.</td><td><code>return () =&gt; window.clearTimeout(timer)</code></td></tr>
+      <tr><td><b><code>useMemo</code></b></td><td>Cache a computed value until its inputs change.</td><td>ProductPicker: <code>products</code>, <code>selectedProduct</code></td></tr>
+      <tr><td><b>Custom hook</b></td><td>A function starting with <code>use</code> that bundles hooks so components can reuse them.</td><td><code>useAppearance()</code>, <code>useIsTruncated()</code>, <code>useAppSelector</code></td></tr>
+      <tr><td><b>Conditional rendering</b></td><td>Show different JSX depending on state.</td><td>ShoppingListPage: <code>isLoading ? &lt;Skeleton/&gt; : isError ? &lt;Error/&gt; : &lt;ProductPicker/&gt;</code></td></tr>
+      <tr><td><b>Lists and <code>key</code></b></td><td><code>.map()</code> to JSX. <code>key</code> lets React track each row between renders.</td><td><code>items.map((item) =&gt; &lt;CartLine key={item.productId} … /&gt;)</code></td></tr>
+      <tr><td><b>Forms</b></td><td><code>onSubmit</code> plus <code>event.preventDefault()</code>, so the browser doesn't reload the page.</td><td>CheckoutPage <code>handleSubmit</code></td></tr>
+    </table>
+  </div>
+
+  <div class="say">
+    “Local, short-lived UI state, like a form being typed or which dropdown option is chosen, stays in
+    <code>useState</code>. State that several screens need, the cart and the language/theme, lives in Redux.
+    Server data lives in the RTK Query cache.”
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="routing">3. Routing (pages and navigation)</h2>
+  <p><code>App.tsx</code> maps URLs to pages:</p>
+<pre><code>&lt;Routes&gt;
+  &lt;Route path="/"                element={&lt;ShoppingListPage /&gt;} /&gt;
+  &lt;Route path="/checkout"        element={&lt;CheckoutPage /&gt;} /&gt;
+  &lt;Route path="/orders/:orderId" element={&lt;OrderConfirmationPage /&gt;} /&gt;   <span class="c">// :orderId = URL parameter</span>
+  &lt;Route path="*"                element={&lt;Navigate to="/" replace /&gt;} /&gt; <span class="c">// anything else → home</span>
+&lt;/Routes&gt;</code></pre>
+
+  <div class="table-wrap">
+    <table>
+      <tr><th>Tool</th><th>Use</th><th>Example in the code</th></tr>
+      <tr><td><code>&lt;Link to&gt;</code></td><td>A clickable link that changes page without reloading.</td><td>CheckoutPage “← Back to the shopping list”</td></tr>
+      <tr><td><code>useNavigate()</code></td><td>Change page from code, e.g. after a click or a successful request.</td><td>CartPanel <code>navigate('/checkout')</code>; CheckoutPage <code>navigate(`/orders/${order.id}`, { state: { order } })</code></td></tr>
+      <tr><td><code>useParams()</code></td><td>Read <code>:orderId</code> from the URL.</td><td>OrderConfirmationPage</td></tr>
+      <tr><td><code>useLocation().state</code></td><td>Read data passed along with <code>navigate</code>. It's invisible in the URL.</td><td>OrderConfirmationPage reads <code>state.order</code></td></tr>
+    </table>
+  </div>
+  <p><code>AppLayout</code> wraps every page with the header (logo, cart count, language and theme switches). That's why the header cart count is visible on every screen.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="redux">4. The Redux store (main section)</h2>
+
+  <h3>4.1 Vocabulary in one minute</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Term</th><th>Meaning</th></tr>
+      <tr><td><b>Store</b></td><td>One object holding the shared app state. Created in <code>app/store.ts</code>.</td></tr>
+      <tr><td><b>Action</b></td><td>A plain object describing what happened: <code>{ type: 'cart/itemAdded', payload: {...} }</code>.</td></tr>
+      <tr><td><b>Dispatch</b></td><td>Send an action to the store: <code>dispatch(itemAdded(product, 2))</code>.</td></tr>
+      <tr><td><b>Reducer</b></td><td>A function <code>(state, action) =&gt; newState</code>. It's the <em>only</em> place state changes.</td></tr>
+      <tr><td><b>Slice</b> (<code>createSlice</code>)</td><td>RTK helper. You write the reducers, and it generates the action creators and action types for you.</td></tr>
+      <tr><td><b>Immer</b></td><td>Built into RTK, so inside a slice you can “mutate” (<code>state.ids.push(id)</code>). Immer turns that into a new immutable state.</td></tr>
+      <tr><td><b>Selector</b></td><td>A function that reads from state: <code>selectCartTotal(state)</code>. <code>createSelector</code> caches the result (memoization).</td></tr>
+      <tr><td><b><code>useAppSelector</code></b></td><td>Hook that reads from the store and re-renders the component when <em>that</em> value changes.</td></tr>
+      <tr><td><b><code>useAppDispatch</code></b></td><td>Hook that gives you <code>dispatch</code>.</td></tr>
+      <tr><td><b>Middleware</b></td><td>Code that sees every action on its way to the reducers (logging, API calls, saving to storage).</td></tr>
+      <tr><td><b>RTK Query</b> (<code>createApi</code>)</td><td>RTK's data-fetching layer. You declare endpoints, and it generates hooks plus a cache stored inside Redux.</td></tr>
+    </table>
+  </div>
+
+  <h3>4.2 The shape of the state</h3>
+<pre><code>state = {
+  cart: {                                  <span class="c">// cartSlice.ts — what's in the basket</span>
+    items: { 101: { productId, nameEn, nameHe, unit, unitPrice, emoji, quantity, … } },
+    ids: [101, 205],                       <span class="c">// order of insertion</span>
+    lastAddedId: 205                       <span class="c">// drives the “just added” flash</span>
+  },
+  ui: { theme: 'system', locale: 'he' },   <span class="c">// uiSlice.ts</span>
+  catalogApi: { queries: {…}, … },         <span class="c">// RTK Query cache: categories + products</span>
+  ordersApi:  { queries: {…}, mutations: {…}, … }   <span class="c">// RTK Query cache: orders</span>
+}</code></pre>
+
+  <h3>4.3 What builds the store: <code>app/store.ts</code></h3>
+<pre><code>const rootReducer = combineReducers({
+  cart: cartReducer,
+  ui: uiReducer,
+  [catalogApi.reducerPath]: catalogApi.reducer,   <span class="c">// 'catalogApi'</span>
+  [ordersApi.reducerPath]:  ordersApi.reducer,    <span class="c">// 'ordersApi'</span>
+});
+
+configureStore({
+  reducer: rootReducer,
+  preloadedState: { cart: loadCartState(), ui: loadUiState() },  <span class="c">// restored from localStorage</span>
+  middleware: (getDefault) =&gt; getDefault()
+      .prepend(persistenceMiddleware.middleware)            <span class="c">// saves cart/ui to localStorage</span>
+      .concat(catalogApi.middleware, ordersApi.middleware), <span class="c">// RTK Query needs its middleware</span>
+});</code></pre>
+  <p>
+    <code>app/hooks.ts</code> exports <code>useAppSelector</code> and <code>useAppDispatch</code>, which are
+    react-redux's hooks pre-typed with this store's types, so components get TypeScript autocompletion.
+  </p>
+
+  <h3>4.4 The two slices and their actions</h3>
+  <div class="grid">
+    <div class="card">
+      <h3><code>cartSlice</code></h3>
+      <ul>
+        <li><code>itemAdded(product, qty)</code>: adds the item, or increases its quantity if it's already in the cart</li>
+        <li><code>quantityChanged({productId, quantity})</code>: a quantity of 0 or less removes the item</li>
+        <li><code>itemRemoved(productId)</code></li>
+        <li><code>cartCleared()</code>: after a successful order, or the “Clear” button</li>
+        <li><code>highlightCleared()</code>: ends the flash animation</li>
+      </ul>
+      <p class="where">Selectors: <code>selectCartItems</code>, <code>selectCartTotal</code>, <code>selectCartItemCount</code>, <code>selectOrderItems</code> (cart → API payload)…</p>
+    </div>
+    <div class="card">
+      <h3><code>uiSlice</code></h3>
+      <ul>
+        <li><code>themeToggled()</code>: cycles light → dark → system</li>
+        <li><code>themeChanged(mode)</code></li>
+        <li><code>localeChanged('he' | 'en')</code></li>
+        <li><code>localeToggled()</code></li>
+      </ul>
+      <p class="where"><code>useAppearance()</code> (called in App.tsx) reads these and sets <code>data-theme</code>, <code>dir</code> and <code>lang</code> on <code>&lt;html&gt;</code>.</p>
+    </div>
+  </div>
+
+  <h3>4.5 A real path: clicking “Add to cart”</h3>
+  <p>The whole round trip of one action, through every layer:</p>
+  <ol class="steps">
+    <li>
+      <b>UI event.</b> In <code>ProductPicker</code>, the user clicks the button.
+<pre><code>&lt;Button onClick={handleAdd} data-testid="add-to-cart"&gt;
+const handleAdd = () =&gt; { dispatch(itemAdded(selectedProduct, quantity)); setQuantity(1); };</code></pre>
+      <span class="where">features/catalog/ProductPicker.tsx</span>
+    </li>
+    <li>
+      <b>Action creator builds the action.</b> The slice's <code>prepare</code> turns the two arguments into one payload.
+<pre><code>{ type: 'cart/itemAdded', payload: { product: {id: 101, …}, quantity: 2 } }</code></pre>
+      <span class="where">features/cart/cartSlice.ts, <code>itemAdded.prepare</code></span>
+    </li>
+    <li>
+      <b>Middleware chain.</b> The action passes the persistence listener middleware, Redux's default middleware (thunk and dev checks), and the RTK Query middlewares. None of them stop it.
+    </li>
+    <li>
+      <b>Reducer changes the state</b> (written as a “mutation”, made immutable by Immer).
+<pre><code>const existing = state.items[product.id];
+if (existing) existing.quantity = clampQuantity(existing.quantity + quantity);
+else { state.items[product.id] = {…}; state.ids.push(product.id); }
+state.lastAddedId = product.id;</code></pre>
+    </li>
+    <li>
+      <b>Side effect: save to localStorage.</b> The listener matches <code>itemAdded</code> and writes the new cart under <code>shopping-list.cart</code>. On the next visit, <code>loadCartState()</code> restores it.
+      <br><span class="where">app/persistence.ts</span>
+    </li>
+    <li>
+      <b>Subscribed components re-render.</b> Every <code>useAppSelector</code> whose value changed:
+      <div class="flow">
+        <div class="box"><b>CartPanel</b><code>selectCartItems</code>, <code>selectCartTotal</code>: the new row appears and the total updates</div>
+        <div class="box"><b>AppLayout header</b><code>selectCartItemCount</code>: the badge number changes</div>
+        <div class="box"><b>ProductPicker</b><code>selectCartState</code>: “2 in cart”</div>
+        <div class="box"><b>CartLine</b><code>lastAddedId</code> → highlight, cleared 900 ms later by <code>highlightCleared</code></div>
+      </div>
+    </li>
+  </ol>
+  <div class="say">
+    “A component never edits state directly. It dispatches an action describing what happened, the reducer
+    decides the new state, and every component that selected that part of the state re-renders. That
+    one-way flow is what makes the cart badge, the cart panel and the picker always agree.”
+  </div>
+
+  <h3>4.6 A real path: RTK Query loading the catalog</h3>
+  <div class="flow">
+    <div class="box"><b>1. Mount</b>ShoppingListPage calls <code>useGetCategoriesQuery()</code></div>
+    <div class="arrow">→</div>
+    <div class="box"><b>2. Pending</b>action <code>catalogApi/executeQuery/pending</code>. The hook returns <code>isLoading: true</code> → skeleton.</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>3. Fetch</b><code>GET {CATALOG}/api/categories</code> via <code>fetchBaseQuery</code></div>
+    <div class="arrow">→</div>
+    <div class="box"><b>4. Fulfilled</b><code>…/fulfilled</code>. The result is stored at <code>state.catalogApi.queries['getCategories(undefined)']</code></div>
+    <div class="arrow">→</div>
+    <div class="box"><b>5. Render</b>The hook returns <code>data</code> → ProductPicker + ProductGrid</div>
+  </div>
+  <p>
+    On failure the hook returns <code>isError: true</code>, and the page shows the error with a Retry button that calls <code>refetch()</code>.
+    There's no hand-written loading/error reducer. RTK Query generates all of that.
+    The catalog is cached for 5 minutes (<code>keepUnusedDataFor: 300</code>).
+  </p>
+
+  <h3>4.7 Who reads and writes what</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Component</th><th>Reads (useAppSelector / query hook)</th><th>Writes (dispatch / mutation)</th></tr>
+      <tr><td>ShoppingListPage</td><td><code>useGetCategoriesQuery()</code>, <code>ui.locale</code></td><td>-</td></tr>
+      <tr><td>ProductPicker</td><td><code>ui.locale</code>, <code>selectCartState</code></td><td><code>itemAdded</code></td></tr>
+      <tr><td>ProductGrid</td><td><code>ui.locale</code>, <code>selectCartState</code></td><td><code>itemAdded(product, 1)</code> on tile click</td></tr>
+      <tr><td>CartPanel / CartLine</td><td>items, total, counts, <code>lastAddedId</code></td><td><code>quantityChanged</code>, <code>itemRemoved</code>, <code>cartCleared</code>, <code>highlightCleared</code></td></tr>
+      <tr><td>AppLayout (header)</td><td><code>selectCartItemCount</code></td><td>-</td></tr>
+      <tr><td>LanguageToggle / ThemeToggle</td><td><code>ui.locale</code> / <code>ui.theme</code></td><td><code>localeChanged</code> / <code>themeToggled</code></td></tr>
+      <tr><td>CheckoutPage</td><td>items, <code>selectOrderItems</code>, total, count, locale</td><td><code>useCreateOrderMutation</code>, then <code>cartCleared</code></td></tr>
+      <tr><td>OrderConfirmationPage</td><td><code>useGetOrderQuery(id)</code> (only if needed), locale</td><td>-</td></tr>
+    </table>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="send-order">5. Path: how an order is sent to the orders server</h2>
+  <ol class="steps">
+    <li>
+      <b>The endpoint is declared once</b> with RTK Query, which generates the hook <code>useCreateOrderMutation</code>.
+<pre><code>export const ordersApi = createApi({
+  reducerPath: 'ordersApi',
+  baseQuery: fetchBaseQuery({ baseUrl: `${ORDERS_BASE_URL}/api` }),  <span class="c">// http://localhost:3000/api</span>
+  endpoints: (builder) =&gt; ({
+    createOrder: builder.mutation&lt;Order, CreateOrderPayload&gt;({
+      query: (body) =&gt; ({ url: '/orders', method: 'POST', body }),
+    }), …</code></pre>
+      <span class="where">features/orders/ordersApi.ts. A <em>mutation</em> changes data on the server. A <em>query</em> only reads.</span>
+    </li>
+    <li>
+      <b>CheckoutPage gets the trigger function and the status flags.</b>
+<pre><code>const [createOrder, { isLoading, isError }] = useCreateOrderMutation();</code></pre>
+      <span class="where"><code>isLoading</code> → spinner on the button. <code>isError</code> → the red “order failed” banner.</span>
+    </li>
+    <li>
+      <b>The user submits the form, and it's validated in the browser first.</b>
+<pre><code>event.preventDefault();
+const nextErrors = validateCustomer(customer);   <span class="c">// features/orders/validation.ts</span>
+setErrors(nextErrors);
+if (Object.keys(nextErrors).length &gt; 0) return;  <span class="c">// stop: show field errors</span></code></pre>
+    </li>
+    <li>
+      <b>The request body is built</b> from local form state plus Redux.
+<pre><code>createOrder({
+  customer: normalizeCustomer(customer),  <span class="c">// trimmed, email lower-cased</span>
+  items: orderItems,                      <span class="c">// useAppSelector(selectOrderItems): cart → API shape</span>
+  locale,                                 <span class="c">// useAppSelector(state =&gt; state.ui.locale)</span>
+})</code></pre>
+    </li>
+    <li>
+      <b>RTK Query sends it.</b> It dispatches <code>ordersApi/executeMutation/pending</code>, then runs <code>fetch('POST http://localhost:3000/api/orders', JSON body)</code>,
+      then <code>…/fulfilled</code> (or <code>…/rejected</code>).
+    </li>
+    <li>
+      <b><code>.unwrap()</code> turns the result into a normal promise.</b> It gives back the created <code>Order</code> on success, and <em>throws</em> on an HTTP error, which lands in the <code>catch</code>.
+<pre><code>try {
+  const order = await createOrder({...}).unwrap();
+  dispatch(cartCleared());
+  navigate(`/orders/${order.id}`, { state: { order } });
+} catch {
+  <span class="c">// isError already shows the banner; the cart is kept so the user can retry</span>
+}</code></pre>
+    </li>
+  </ol>
+
+  <!-- ================================================================ -->
+  <h2 id="response">6. Path: where the response is kept</h2>
+  <p>The created order (with <code>id</code>, <code>reference</code>, totals computed by the server and <code>createdAt</code>) is <b>not</b> put in a Redux slice. It's held in three places:</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Where</th><th>What / how long</th></tr>
+      <tr>
+        <td><b>The local variable <code>order</code></b> in <code>handleSubmit</code></td>
+        <td>The value <code>.unwrap()</code> resolved with. It's used right away to navigate.</td>
+      </tr>
+      <tr>
+        <td><b>Router location state</b>: <code>navigate(url, { state: { order } })</code></td>
+        <td>
+          The main hand-over to the next screen. React Router stores it in the browser's history entry
+          (<code>window.history.state</code>), so it <b>survives a refresh</b> in the same tab. It is <b>not</b> in the URL.
+        </td>
+      </tr>
+      <tr>
+        <td><b>RTK Query mutation cache</b>: <code>state.ordersApi.mutations[requestId]</code></td>
+        <td>Temporary. It's tied to the CheckoutPage hook and cleaned up after that page unmounts. Nothing reads the order from here.</td>
+      </tr>
+      <tr>
+        <td><b>The orders server</b> (Elasticsearch or MongoDB)</td>
+        <td>The permanent copy. The confirmation page can always re-fetch it by id.</td>
+      </tr>
+    </table>
+  </div>
+  <p>At the same moment the <b>cart</b> is emptied: <code>dispatch(cartCleared())</code>, which the persistence middleware also writes to localStorage.</p>
+  <div class="say">
+    “The order is server data, so the source of truth is the orders service. The client doesn't copy it into a
+    Redux slice. It passes it to the receipt page through router state for an instant render, and falls back
+    to <code>GET /api/orders/:id</code> when that state isn't there.”
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="navigate">7. Path: getting to the confirmation screen</h2>
+  <ol class="steps">
+    <li>
+      <b>Navigate with the id in the URL and the order in the state.</b>
+<pre><code>navigate(`/orders/${order.id}`, { state: { order } });</code></pre>
+    </li>
+    <li><b>The router matches</b> <code>/orders/:orderId</code> → <code>&lt;OrderConfirmationPage /&gt;</code>.</li>
+    <li>
+      <b>The page reads both, and only fetches if it has to.</b>
+<pre><code>const { orderId = '' } = useParams();                       <span class="c">// from the URL</span>
+const handedOver = useLocation().state?.order;              <span class="c">// from navigate()</span>
+
+const { data, isLoading, isError } = useGetOrderQuery(orderId, {
+  skip: !orderId || Boolean(handedOver),                    <span class="c">// no request if we already have it</span>
+});
+const order = handedOver ?? data;</code></pre>
+    </li>
+    <li>
+      <b>It renders one of three states:</b> loading skeleton (fetching), “not found” (no order, e.g. a 404), or the receipt (reference, address, items, total).
+    </li>
+  </ol>
+  <div class="table-wrap">
+    <table>
+      <tr><th>How the user arrived</th><th>Router state?</th><th>Network request?</th></tr>
+      <tr><td>Just clicked “Confirm order”</td><td>Yes</td><td>No: renders instantly</td></tr>
+      <tr><td>Refreshed the page in the same tab</td><td>Yes (kept by the browser)</td><td>No</td></tr>
+      <tr><td>Pasted the URL in a new tab, or a bookmark</td><td>No</td><td>Yes: <code>GET /api/orders/:id</code></td></tr>
+    </table>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="tests">8. <code>App.test.tsx</code> explained</h2>
+
+  <h3>8.1 The tools</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Tool</th><th>Role</th></tr>
+      <tr><td><b>Vitest</b></td><td>Test runner: <code>describe</code>, <code>it</code>, <code>expect</code>. Runs in <b>jsdom</b>, a fake browser inside Node.</td></tr>
+      <tr><td><b>React Testing Library</b></td><td>Renders components and finds things <em>the way a user would</em>: by role, text or <code>data-testid</code>.</td></tr>
+      <tr><td><b>user-event</b></td><td>Realistic clicks and typing: <code>user.click()</code>, <code>user.type()</code>, <code>user.selectOptions()</code>.</td></tr>
+      <tr><td><b>MSW</b> (Mock Service Worker)</td><td>Intercepts <code>fetch</code> at the network level and returns fake responses. The app code is unchanged; it really calls <code>fetch</code>.</td></tr>
+      <tr><td><b><code>renderWithProviders</code></b></td><td>Test helper that renders inside the <em>real</em> store, i18n and a <code>MemoryRouter</code>, with a fresh store per test.</td></tr>
+    </table>
+  </div>
+  <p>
+    <code>test/setup.ts</code> starts MSW with <code>onUnhandledRequest: 'error'</code>, so any request without a handler fails the test.
+    After each test it resets handlers, clears localStorage and removes the <code>&lt;html&gt;</code> attributes.
+    The default handlers in <code>test/handlers.ts</code> serve the catalog and the orders endpoints.
+  </p>
+
+  <h3>8.2 The query words</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Call</th><th>Behaviour</th></tr>
+      <tr><td><code>getByTestId(…)</code></td><td>Must exist <em>now</em>, or it throws.</td></tr>
+      <tr><td><code>await findByTestId(…)</code></td><td>Waits (retries) until it appears. Used after anything async, like a fetch or navigation.</td></tr>
+      <tr><td><code>await waitFor(() =&gt; expect(…))</code></td><td>Retries an assertion until it passes or times out.</td></tr>
+      <tr><td><code>getByRole('button', { name: … })</code></td><td>Finds by accessibility role and label, the preferred way.</td></tr>
+    </table>
+  </div>
+
+  <h3>8.3 The five tests</h3>
+  <details open>
+    <summary>1. “walks from an empty cart to a confirmed order”: the full journey</summary>
+    <ol>
+      <li><b>Override the POST handler</b> with <code>server.use(http.post(…/api/orders, …))</code>. It saves the request body into <code>posted</code> and replies <code>201</code> with a fixed order (<code>ORD-JOURNEY</code>, total 21.20).</li>
+      <li><b>Render <code>&lt;App /&gt;</code></b> in English: <code>preloadedState: { ui: uiState('en') }</code>.</li>
+      <li><b>Screen 1:</b> wait for <code>product-grid</code> (the catalog came from MSW). Add milk through the <em>dropdown</em> (select it, press + so the quantity is 2, then Add). Add cottage cheese through the <em>grid tile</em>.</li>
+      <li><b>Check Redux → UI:</b> <code>cart-total</code> shows 21.20, and <code>header-cart-count</code> shows 3.</li>
+      <li><b>Screen 2:</b> click Continue, then the form appears and lists both products. Type name, address and email, then Submit.</li>
+      <li><b>Receipt:</b> <code>order-reference</code> shows ORD-JOURNEY, and the total is 21.20.</li>
+      <li><b>Check what was sent:</b> <code>posted.items</code> has 2 lines, and <code>customer.fullName</code> is “Dana Levi”.</li>
+      <li><b>Check the side effect:</b> the header count goes back to 0 (<code>cartCleared</code> ran).</li>
+    </ol>
+    <p>This one test exercises the store, both slices' selectors, RTK Query, the router, router state and i18n together.</p>
+  </details>
+  <details>
+    <summary>2. “switches the entire UI to Hebrew and flips the layout to RTL”</summary>
+    <p>Starts in English (<code>dir="ltr"</code>), clicks the <b>עברית</b> button (dispatches <code>localeChanged('he')</code>), then expects <code>&lt;html dir="rtl" lang="he"&gt;</code>, the H1 “רשימת קניות” and the Add button in Hebrew. This proves the uiSlice → <code>useAppearance</code> → DOM + i18n path.</p>
+  </details>
+  <details>
+    <summary>3. “switches between light and dark themes”</summary>
+    <p>Starts with <code>theme: 'light'</code>, clicks <code>theme-toggle</code> (<code>themeToggled</code>), then expects <code>&lt;html data-theme="dark"&gt;</code>.</p>
+  </details>
+  <details>
+    <summary>4. “keeps the cart across a navigation to checkout and back”</summary>
+    <p>Adds milk, goes to checkout, clicks “Back to the shopping list”, then expects the cart total still to be 6.90. The cart is in Redux, not in the page's local state, so it survives page changes.</p>
+  </details>
+  <details>
+    <summary>5. “redirects an unknown route to the shopping list”</summary>
+    <p>Renders at <code>/nowhere</code> and expects the product grid. This proves the <code>path="*"</code> → <code>&lt;Navigate to="/" /&gt;</code> route.</p>
+  </details>
+  <div class="say">
+    “App.test.tsx is an integration test. Nothing internal is mocked. The real store, router and RTK Query run,
+    and only the network is faked with MSW. So it tests behaviour the way a user sees it, not implementation details.”
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="qa">9. Likely interview questions</h2>
+  <details>
+    <summary>Why Redux at all? Why not just useState or Context?</summary>
+    <p>The cart is needed by several unrelated components: the picker, the grid, the cart panel, the header badge and checkout. It also has to survive page changes and be saved to localStorage. Redux gives one source of truth, predictable updates and dev tools. Purely local things (form fields, the selected dropdown) still use <code>useState</code>.</p>
+  </details>
+  <details>
+    <summary>Why RTK Query instead of fetch + useEffect?</summary>
+    <p>It gives caching, deduplication, loading and error flags, and refetching for free, with no hand-written reducers for “loading / success / error”. The components just call a hook.</p>
+  </details>
+  <details>
+    <summary>Why isn't the created order stored in Redux?</summary>
+    <p>It's server data. The server is the source of truth, and the client only needs it for the receipt page. Router state passes it instantly, and <code>GET /api/orders/:id</code> covers the case where that state is missing.</p>
+  </details>
+  <details>
+    <summary>What does <code>createSelector</code> buy you?</summary>
+    <p>Memoization. <code>selectCartItems</code> builds a new array. Without memoization every <code>useAppSelector</code> call would return a new reference and re-render the component on <em>every</em> store change. With it, the same input state gives the same array.</p>
+  </details>
+  <details>
+    <summary>What happens if the order POST fails?</summary>
+    <p><code>.unwrap()</code> throws, so the code goes to <code>catch</code> and the cart is <em>not</em> cleared. <code>isError</code> becomes true and the banner shows the orders-API URL. The user can retry. The server's per-field 400 messages aren't displayed, because the client already validated the same rules.</p>
+  </details>
+  <details>
+    <summary>How does the cart survive a browser refresh?</summary>
+    <p><code>app/persistence.ts</code>: a listener middleware writes the cart to localStorage after each cart action. On start-up, <code>loadCartState()</code> reads it back, validating every field rather than trusting storage, and passes it as <code>preloadedState</code>.</p>
+  </details>
+  <details>
+    <summary>How does Hebrew / RTL work?</summary>
+    <p><code>ui.locale</code> in Redux, then <code>useAppearance</code> sets <code>&lt;html lang dir&gt;</code> and calls <code>i18n.changeLanguage</code>. Texts come from <code>he.json</code> / <code>en.json</code> via <code>t('key')</code>. The CSS uses logical properties (start/end, not left/right), so the layout mirrors automatically.</p>
+  </details>
+  <details>
+    <summary>What is StrictMode doing?</summary>
+    <p>Development-only checks. React deliberately runs components and effects twice to expose side effects that don't clean up properly. It has no effect in production.</p>
+  </details>
+</main>
+</body>
+</html>

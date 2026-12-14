@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Contract Notes</title>
+<style>
+  :root {
+    --bg: #fbfaf8; --fg: #1f2328; --muted: #5b636d; --line: #e3e0da;
+    --code-bg: #f1efea; --accent: #2f6f5e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191c; --fg: #e6e6e3; --muted: #9aa1a9; --line: #2c3036;
+      --code-bg: #22252a; --accent: #7cc4ad;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191c; --fg: #e6e6e3; --muted: #9aa1a9; --line: #2c3036;
+    --code-bg: #22252a; --accent: #7cc4ad;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 32px; }
+  section { border-top: 1px solid var(--line); padding: 24px 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; color: var(--accent); }
+  h3 { font-size: 1rem; margin: 20px 0 6px; }
+  ol, ul { padding-left: 22px; margin: 6px 0; }
+  li { margin: 4px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9em;
+         background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 6px;
+        overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>API Contract Notes</h1>
+  <p class="sub">Questions and answers about how the shopping-list apps share their API contract.</p>
+
+  <section id="q1">
+    <h2>How does a client generate its API types from OpenAPI?</h2>
+
+    <h3>Steps</h3>
+    <ol>
+      <li><strong>Server writes the spec.</strong> The server produces <code>openapi.json</code> from its own code. Ours already do this, at <code>/swagger/v1/swagger.json</code> and <code>/docs-json</code>.</li>
+      <li><strong>A generator turns the spec into TypeScript.</strong> It reads <code>openapi.json</code> and writes <code>.ts</code> files, for example into <code>client/src/generated/</code>.</li>
+      <li><strong>Client code imports those files</strong> instead of hand-written types.</li>
+      <li><strong>The TypeScript compiler (<code>tsc</code>) checks the client code</strong> against them. If they don't match, the build fails.</li>
+    </ol>
+
+    <h3>Tools (pick one)</h3>
+    <ul>
+      <li><code>openapi-typescript</code>: generates types only. It's the lightest option.</li>
+      <li><code>orval</code>: generates types plus ready-made fetch or React Query functions.</li>
+      <li><code>openapi-generator-cli</code>: generates types plus a full client. It's heavier and needs Java.</li>
+    </ul>
+
+    <h3>Example (added to the client's <code>package.json</code>)</h3>
+<pre><code>"scripts": {
+  "gen:api": "openapi-typescript http://localhost:3000/docs-json -o src/generated/orders.ts",
+  "prebuild": "npm run gen:api"
+}</code></pre>
+
+    <h3>When are the entities created?</h3>
+    <ul>
+      <li><strong>Before compile time.</strong> Generation is a build step that runs before <code>tsc</code>, either in CI or when a developer runs <code>npm run gen:api</code>.</li>
+      <li><strong>Checked at compile time.</strong> That's where a mismatch with the server is caught.</li>
+      <li><strong>Not at runtime.</strong> TypeScript types are removed when the code compiles, so nothing is generated or checked while the app runs. If you also want runtime checks, <code>orval</code> can generate <code>zod</code> validators.</li>
+    </ul>
+  </section>
+
+  <section id="q2">
+    <h2>How does <code>/health</code> help us understand what's wrong? Isn't it only called on <code>docker compose up</code>? What about <code>docker logs</code>?</h2>
+
+    <h3>When is <code>/health</code> called?</h3>
+    <ul>
+      <li><strong>All the time, not only at startup.</strong> The catalog-api Dockerfile has a <code>HEALTHCHECK</code> that has Docker call <code>/health</code> every 15 seconds for as long as the container runs (<code>apps/catalog-api/Dockerfile:59</code>).</li>
+      <li><strong>At startup, Compose also relies on it.</strong> The orders-api and client wait for <code>service_healthy</code> before they start.</li>
+      <li><strong>You can also call it by hand:</strong> <code>curl http://localhost:5080/health</code></li>
+    </ul>
+
+    <h3>Where to see the result</h3>
+<pre><code>docker ps                    # STATUS: "Up 3 minutes (unhealthy)"
+docker inspect --format "{{json .State.Health}}" sl-catalog-api   # last 5 probe results
+curl http://localhost:5080/health   # 503 {"status":"degraded","database":"disconnected"}</code></pre>
+
+    <h3>Health check vs. logs: they do different jobs</h3>
+    <ul>
+      <li><strong><code>/health</code> tells you <em>what</em> is wrong right now:</strong> the API is running, but the database is not reachable. It's a one-word answer that machines can read too (Compose, Kubernetes, load balancers, monitoring).</li>
+      <li><strong><code>docker logs sl-catalog-api</code> tells you <em>why</em>:</strong> the actual exception, plus lines like <code>Database not ready (attempt 3/…). Retrying in 6s.</code></li>
+      <li>Use the health check to notice the problem, and the logs to diagnose it.</li>
+    </ul>
+
+    <h3>Why not crashing matters</h3>
+    <ul>
+      <li><strong>If the API crashed instead:</strong> <code>docker ps</code> would show <code>Restarting</code>, <code>/health</code> would never answer, and the logs would repeat the same startup noise. "Database is down" would look the same as "my code has a bug".</li>
+      <li><strong>Because it stays running:</strong> the container shows as <code>unhealthy</code> and <code>/health</code> answers <code>database: disconnected</code>, which points straight at the database. Once SQL Server comes back, the API recovers without a restart.</li>
+    </ul>
+
+    <h3>Caveat</h3>
+    <p>"Tells you exactly what's wrong" overstates it a little. <code>/health</code> tells you <em>which part</em> is failing (the database). The <em>reason</em> (wrong password, wrong host, SQL Server still starting) is only in the logs.</p>
+  </section>
+
+  <section id="q3">
+    <h2>What are ETags?</h2>
+
+    <p>An <strong>ETag</strong> is a version label the server attaches to a response, usually a hash of the content. It's like a fingerprint: if the content changes, the ETag changes too.</p>
+
+    <h3>How it works</h3>
+    <ol>
+      <li><strong>First request:</strong> the server returns the data plus a header, <code>ETag: "abc123"</code>. The browser stores both.</li>
+      <li><strong>Next request:</strong> the browser sends the label back in a header: <code>If-None-Match: "abc123"</code>.</li>
+      <li><strong>Server compares:</strong>
+        <ul>
+          <li>If nothing changed, it replies <code>304 Not Modified</code> with an empty body, and the browser reuses its copy.</li>
+          <li>If something changed, it replies <code>200</code> with the new data and a new ETag.</li>
+        </ul>
+      </li>
+    </ol>
+<pre><code>GET /api/products                       → 200, ETag: "abc123", [48 products]
+GET /api/products  If-None-Match: "abc123" → 304, (no body)</code></pre>
+
+    <h3>Why use them</h3>
+    <ul>
+      <li><strong>Less traffic:</strong> unchanged data isn't sent again.</li>
+      <li><strong>CDN-friendly:</strong> a CDN can answer the request itself and send only revalidation checks on to the server.</li>
+      <li><strong>Second use, safe updates:</strong> <code>If-Match: "abc123"</code> on a <code>PUT</code> means "only update if nobody else changed it since I read it". Otherwise the server replies <code>412 Precondition Failed</code>. This is called optimistic concurrency.</li>
+    </ul>
+
+    <h3>In this project</h3>
+    <p>They aren't used yet. <code>docs/ARCHITECTURE.md:779</code> lists them as a production improvement for the catalog: the data barely changes but is fetched again in every session, so ETags plus a CDN would remove most of that traffic.</p>
+  </section>
+
+  <section id="q4">
+    <h2>What is route-level code splitting?</h2>
+
+    <h3>The problem: one chunk</h3>
+    <p>Vite currently builds the whole client into <strong>one JavaScript file</strong>. That file holds all three pages: shopping list, checkout and order confirmation. Someone opening <code>/</code> downloads and parses the checkout and confirmation code too, before they've seen anything.</p>
+
+    <h3>The fix: one chunk per route</h3>
+    <p>Load each page's code only when the user navigates to that page. In React, you use <code>lazy()</code> together with <code>&lt;Suspense&gt;</code>:</p>
+<pre><code>// Before (App.tsx): static imports → everything goes into one bundle
+import { CheckoutPage } from './pages/CheckoutPage';
+
+// After: dynamic import → Vite puts this page in its own file
+const CheckoutPage = lazy(() =&gt;
+  import('./pages/CheckoutPage').then(m =&gt; ({ default: m.CheckoutPage })));
+
+&lt;Suspense fallback={&lt;Spinner /&gt;}&gt;
+  &lt;Routes&gt;
+    &lt;Route path="/checkout" element={&lt;CheckoutPage /&gt;} /&gt;
+  &lt;/Routes&gt;
+&lt;/Suspense&gt;</code></pre>
+
+    <h3>What happens at runtime</h3>
+    <ol>
+      <li>The user opens <code>/</code>. The browser downloads <code>main.js</code>, which contains the shared code and the shopping-list page.</li>
+      <li>The user clicks Checkout. The browser downloads <code>CheckoutPage-xyz.js</code>, and the spinner shows for a moment while it loads.</li>
+      <li>The chunk is cached, so the next visit to checkout is instant.</li>
+    </ol>
+
+    <h3>Why it helps</h3>
+    <ul>
+      <li>A smaller first download means the first page appears sooner (faster "first paint").</li>
+      <li>Code for pages the user never visits is never downloaded.</li>
+    </ul>
+
+    <h3>Honest caveats</h3>
+    <ul>
+      <li><strong>It doesn't help the servers handle 10,000 users.</strong> The bundle is a static file served by nginx or a CDN. Splitting it makes each user's page load faster, but it doesn't reduce load on the APIs.</li>
+      <li><strong>The gain here is small.</strong> There are only three small pages, and most of the bundle is React, Redux and the router, which every route needs anyway. Splitting pays off in larger apps with heavy pages, such as charts, editors or admin areas.</li>
+    </ul>
+  </section>
+
+  <section id="q5">
+    <h2>With Docker, how do I switch order persistence between Elasticsearch and MongoDB?</h2>
+
+    <p><strong>Change one variable in <code>.env</code> and recreate the container. You don't need to rebuild the image.</strong></p>
+
+    <h3>Steps</h3>
+    <ol>
+      <li>In the repo-root <code>.env</code>, set <code>NOSQL_DRIVER=mongodb</code> (or <code>elasticsearch</code>, which is the default).</li>
+      <li>Recreate the orders-api container:
+<pre><code>docker compose --profile apps up -d orders-api</code></pre>
+        Compose notices that the environment changed and recreates the container.</li>
+      <li>Check the result: <code>docker logs sl-orders-api</code></li>
+    </ol>
+
+    <h3>Why no rebuild?</h3>
+    <ul>
+      <li><code>NOSQL_DRIVER</code> is read <strong>at runtime</strong> when the API starts (<code>docker-compose.yml</code> passes it into the container's environment).</li>
+      <li>A rebuild (<code>--build</code>) is only needed for values baked in at <strong>build time</strong>, such as the client's <code>VITE_*</code> settings.</li>
+    </ul>
+
+    <h3>Notes</h3>
+    <ul>
+      <li>Both Elasticsearch and MongoDB always run, so switching back and forth is instant.</li>
+      <li>Data isn't migrated between them. Orders saved in Elasticsearch won't show up after switching to MongoDB.</li>
+      <li>For a one-off switch without editing <code>.env</code> (PowerShell):<br>
+        <code>$env:NOSQL_DRIVER="mongodb"; docker compose --profile apps up -d orders-api</code></li>
+    </ul>
+  </section>
+
+  <section id="q6">
+    <h2>Does "recreates the container" mean rebuilding it?</h2>
+
+    <p><strong>No.</strong> An image and a container are different things:</p>
+    <ul>
+      <li><strong>Image</strong> is the packaged app (code plus dependencies), produced by the <code>Dockerfile</code>. Think of it as the installer.</li>
+      <li><strong>Container</strong> is a running instance of an image, with its own environment variables. Think of it as the installed, running program.</li>
+    </ul>
+
+    <h3>Rebuild vs. recreate</h3>
+    <ul>
+      <li><strong>Rebuild</strong> (<code>docker compose build</code> or <code>up --build</code>) runs the Dockerfile again to make a <em>new image</em>. It's slow, and it's needed when the code or build-time values change.</li>
+      <li><strong>Recreate</strong> (what <code>up -d</code> does after an env change) stops and removes the old container, then starts a new one from the <em>same image</em> with the new environment variables. It takes a few seconds.</li>
+    </ul>
+
+    <p>Changing <code>NOSQL_DRIVER</code> only needs a recreate. The stored orders survive either way, because they live in the database volumes, not in the orders-api container.</p>
+  </section>
+
+  <section id="q7">
+    <h2>If I set <code>.env</code> to mongodb, then stop and start the container from Docker Desktop, does that work?</h2>
+
+    <p><strong>No, it will still use Elasticsearch.</strong></p>
+    <ul>
+      <li>A container's environment variables are fixed <strong>when the container is created</strong>.</li>
+      <li><code>.env</code> is read only by the <code>docker compose</code> command, and only when it creates a container.</li>
+      <li>Stop/Start (or Restart) in Docker Desktop restarts the <em>same</em> container with its <em>old</em> variables. <code>.env</code> is never read.</li>
+    </ul>
+
+    <h3>What to do instead</h3>
+<pre><code>docker compose --profile apps up -d orders-api</code></pre>
+
+    <h3>Check what the container is actually using</h3>
+<pre><code>docker inspect sl-orders-api --format "{{range .Config.Env}}{{println .}}{{end}}" | findstr NOSQL</code></pre>
+    <p>Docker Desktop shows the same thing: open the container, then the <strong>Inspect</strong> tab, and look at <strong>Env</strong>.</p>
+  </section>
+
+  <section id="q8">
+    <h2>I set <code>NOSQL_DRIVER=mongodb</code> and ran <code>up -d orders-api</code>, but <code>/health</code> still says elasticsearch. Why?</h2>
+
+    <h3>What we found</h3>
+    <ul>
+      <li>The container had <strong>not been recreated</strong>. It had been created a week earlier and was only restarted.</li>
+      <li>Running <code>docker compose --profile apps config</code> from the repo root resolved <code>NOSQL_DRIVER: mongodb</code>, so <code>.env</code> was fine.</li>
+      <li>Running <code>up -d orders-api</code> again from the repo root recreated the container, and <code>/health</code> then returned <code>"driver":"mongodb"</code>.</li>
+    </ul>
+
+    <h3>Likely causes when Compose doesn't pick up <code>.env</code></h3>
+    <ol>
+      <li><strong>A shell variable overrides it.</strong> A variable already set in the terminal takes priority over <code>.env</code>. Check with <code>$env:NOSQL_DRIVER</code>, and clear it with <code>Remove-Item Env:NOSQL_DRIVER</code>.</li>
+      <li><strong>The command ran from a different folder.</strong> Run Compose from the folder that contains <code>docker-compose.yml</code> and <code>.env</code>.</li>
+      <li><strong>The file wasn't saved</strong> before running the command.</li>
+    </ol>
+
+    <h3>Quick checks</h3>
+<pre><code>docker compose --profile apps config | findstr NOSQL   # what Compose WILL use
+docker inspect sl-orders-api --format "{{.Created}}"    # recreated just now?
+curl http://localhost:3000/health                      # what the API IS using</code></pre>
+  </section>
+
+  <section id="q9">
+    <h2>Where is the code that actually creates the concrete OrderRepository?</h2>
+
+    <p><strong>You're right: <code>mongoDriverProviders</code> and <code>elasticsearchDriverProviders</code> are only configuration.</strong> They return a list of <em>recipes</em>. No code in the project calls <code>new MongoOrderRepository()</code>. <strong>NestJS's dependency-injection (DI) container creates the object</strong> by following those recipes.</p>
+
+    <h3>Who does what</h3>
+    <ol>
+      <li><strong>Choose:</strong> <code>PersistenceModule.forRoot()</code> (<code>persistence.module.ts:62</code>) reads <code>nosqlDriver</code> and returns one list of recipes.</li>
+      <li><strong>Describe:</strong> <code>{ provide: ORDER_REPOSITORY, useClass: MongoOrderRepository }</code> (<code>persistence.module.ts:39</code>) means "when someone asks for <code>ORDER_REPOSITORY</code>, build a <code>MongoOrderRepository</code>".</li>
+      <li><strong>Ask:</strong> <code>OrdersService</code> asks for it in its constructor: <code>@Inject(ORDER_REPOSITORY) repository</code> (<code>orders.service.ts:32</code>).</li>
+      <li><strong>Create:</strong> at startup (<code>NestFactory.create(AppModule)</code>), Nest finds the recipe, sees that <code>MongoOrderRepository</code>'s constructor needs <code>ORDERS_COLLECTION</code>, builds that first, then calls <code>new MongoOrderRepository(collection)</code> and passes the result to <code>OrdersService</code>.</li>
+    </ol>
+
+    <h3>Recipe types</h3>
+    <ul>
+      <li><code>useClass: X</code> means "Nest, run <code>new X(...)</code> for me and fill in its constructor arguments".</li>
+      <li><code>useFactory: () =&gt; ...</code> is a real factory function that <em>you</em> write. For example, <code>mongo.provider.ts:33</code> runs <code>new MongoClient(...)</code>. Nest calls it.</li>
+      <li><code>useValue: x</code> means "use this ready-made object".</li>
+    </ul>
+
+    <h3>Creation chain (Mongo)</h3>
+<pre><code>MONGO_CLIENT        ← useFactory: new MongoClient(uri)
+ORDERS_COLLECTION   ← useFactory: client.db(...).collection(...)
+ORDER_REPOSITORY    ← useClass:   new MongoOrderRepository(collection)
+OrdersService       ← new OrdersService(repository)</code></pre>
+
+    <p>Each object is created <strong>once</strong> (a singleton) and shared by everything that needs it.</p>
+  </section>
+
+  <section id="q10">
+    <h2>Is Elasticsearch faster than MongoDB at finding a customer's orders? What does ES give this project over MongoDB?</h2>
+
+    <h3>Finding a customer's orders: no real difference</h3>
+    <ul>
+      <li>This is an <strong>exact-match lookup</strong> (<code>customerEmail = "x"</code>). With an index on that field, both answer in milliseconds.</li>
+      <li>The difference is <strong>who creates the index</strong>. Elasticsearch indexes every field automatically. MongoDB indexes only what you declare. Without <code>{ customerEmail: 1 }</code>, MongoDB scans the whole collection.</li>
+      <li>In this project, MongoDB has indexes only on <code>createdAt</code>, <code>id</code> and <code>reference</code> (<code>mongo.provider.ts:80</code>). A customer lookup there would need one more index line.</li>
+      <li>The API doesn't search by customer at all today. It only does <code>save</code>, <code>findById</code> and <code>list</code>.</li>
+    </ul>
+
+    <h3>Where ES really is better</h3>
+    <ul>
+      <li><strong>Full-text search:</strong> "orders mentioning pistachio", with word stemming, typo tolerance, Hebrew and English analysers, and relevance ranking.</li>
+      <li><strong>Aggregations and analytics:</strong> for example, top products this week or revenue per category, fast over large volumes. Kibana dashboards come with it.</li>
+      <li><strong>Searching arbitrary fields</strong> without planning indexes in advance.</li>
+    </ul>
+
+    <h3>Where MongoDB is better</h3>
+    <ul>
+      <li><strong>System of record:</strong> it has transactions, and a write is readable immediately. ES is "near real-time": a new document becomes visible to searches after about one second, which is why this project uses <code>refresh: 'wait_for'</code>.</li>
+      <li><strong>Updates:</strong> MongoDB updates documents in place. ES rewrites the whole document internally.</li>
+      <li><strong>Simpler to run</strong> and lighter on memory.</li>
+    </ul>
+
+    <h3>For this project, honestly</h3>
+    <p>With today's operations, ES has <strong>no practical advantage</strong>. It's used because the assignment asked for it. The usual production setup is MongoDB (or SQL) as the source of truth, with ES as a search index fed from it (<code>docs/ARCHITECTURE.md</code> says the same).</p>
+  </section>
+
+  <section id="q11">
+    <h2>CancellationToken: is it triggered automatically when the client aborts? Does the code actually use it?</h2>
+    <ul>
+      <li><strong>Yes, it's automatic.</strong> When the browser drops the connection, ASP.NET Core cancels the token.</li>
+      <li><strong>The catalog-api does use it.</strong> The controller passes it to the service, and the service passes it to EF Core (<code>ToListAsync(cancellationToken)</code> in <code>CatalogService.cs:44</code>). EF then cancels the running SQL query. Nothing checks it by hand; passing it down is how it's used.</li>
+      <li><strong>The orders-api doesn't use one.</strong> NestJS (Node.js) has no built-in equivalent, so an aborted request keeps running to the end.</li>
+    </ul>
+  </section>
+
+  <section id="q12">
+    <h2>Logging: who writes the logs, where are they, and how do I get them into files?</h2>
+    <ul>
+      <li><strong>catalog-api:</strong> ASP.NET Core's built-in <code>ILogger</code>, with the default console provider. Levels are set in <code>appsettings.json</code>.</li>
+      <li><strong>orders-api:</strong> NestJS's built-in <code>Logger</code>.</li>
+      <li><strong>client:</strong> nginx access and error logs. JavaScript <code>console</code> output stays in the user's browser (DevTools).</li>
+    </ul>
+    <ul>
+      <li><strong>Where they go:</strong> all three write to <strong>stdout/stderr</strong> by default.</li>
+      <li><strong>Where to see them:</strong> Docker captures that output, so use <code>docker logs sl-catalog-api</code> (or <code>sl-orders-api</code>, <code>sl-client</code>), or the Logs tab in Docker Desktop.</li>
+      <li><strong>Files:</strong> yes, that needs configuration. Use Serilog with a file sink for .NET, or pino/winston with a file transport for Nest. In containers, the usual practice is to keep logging to stdout and let Docker or a log collector (Loki, ELK, Datadog) store it.</li>
+    </ul>
+  </section>
+
+  <!-- Follow-up questions are appended below as new <section> blocks. -->
+</main>
+</body>
+</html>

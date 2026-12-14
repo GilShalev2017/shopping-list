@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Validation Errors</title>
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --fg: #1f1f1f;
+    --muted: #5f5f5f;
+    --accent: #b4462f;
+    --code-bg: #f1eee9;
+    --border: #e2ddd5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1a19;
+      --fg: #e8e6e3;
+      --muted: #a39f99;
+      --accent: #e98b72;
+      --code-bg: #262422;
+      --border: #3a3734;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a19;
+    --fg: #e8e6e3;
+    --muted: #a39f99;
+    --accent: #e98b72;
+    --code-bg: #262422;
+    --border: #3a3734;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 8px; }
+  h2 { font-size: 1.2rem; margin: 36px 0 12px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  code {
+    font: 0.9em ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; }
+  ul { padding-left: 22px; }
+  li { margin-bottom: 10px; }
+  .status {
+    display: inline-block;
+    font-weight: 600;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 0 10px;
+    font-size: 0.9rem;
+  }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>What happens when order validation fails</h1>
+  <p class="lede">Orders API (NestJS) · <code>POST /api/orders</code></p>
+
+  <p>
+    When validation fails, the request is rejected before the controller code runs, and nothing is saved.
+    The client gets <span class="status">400 Bad Request</span> with Nest's standard JSON error body:
+  </p>
+
+<pre><code>{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": [
+    "customer.email must be an email",
+    "customer.fullName must contain at least two words",
+    "items.0.quantity must not be less than 1",
+    "property totalAmount should not exist"
+  ]
+}</code></pre>
+
+  <h2>Details</h2>
+  <ul>
+    <li>
+      <strong><code>message</code> is always an array.</strong> Each broken rule gets its own entry, and the pipe
+      reports all of them, not just the first. Fields inside nested objects and arrays appear as dotted paths
+      like <code>items.0.quantity</code>.
+    </li>
+    <li>
+      <strong>There's no custom error format.</strong> No exception filter or <code>exceptionFactory</code> is
+      configured (<a href="../apps/orders-api/src/app.setup.ts">app.setup.ts</a>), so this is NestJS's default output.
+      <code>validationError: { target: false, value: false }</code> means the submitted values aren't echoed back
+      in the error.
+    </li>
+    <li>
+      <strong>The shape is documented, not code.</strong>
+      <a href="../apps/orders-api/src/common/dto/error.response.ts">error.response.ts</a> describes it for Swagger only.
+    </li>
+    <li>
+      <strong>404 looks different.</strong> A 404 from <code>GET /api/orders/:id</code> has the same layout, but
+      <code>message</code> is a single string, not an array.
+    </li>
+  </ul>
+
+  <h2>What the client does with it</h2>
+  <p>
+    Almost nothing. The checkout form runs its own checks in the browser first: full name, address and email.
+    So a 400 normally only happens if the client and server disagree. When it does happen, RTK Query flags the
+    request as failed, and the page shows a generic "order failed" banner
+    (<a href="../apps/client/src/pages/CheckoutPage.tsx">CheckoutPage.tsx</a>). It doesn't read the server's
+    <code>message</code> array or highlight individual fields.
+  </p>
+</main>
+</body>
+</html>

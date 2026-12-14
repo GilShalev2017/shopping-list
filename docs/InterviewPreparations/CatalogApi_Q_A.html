@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CatalogApi_Q&A</title>
+  <style>
+  @import url("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.9.0-alpha2/katex.min.css");
+
+  body {
+    font-family: Georgia, Cambria, serif;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #373D49;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Source Sans Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 600;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+  }
+  h1 { font-size: 2em; }
+  h2 { font-size: 1.5em; }
+  h3 { font-size: 1.25em; }
+  a { color: #35D7BB; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: "Ubuntu Mono", Monaco, monospace;
+    background: #F5F7FA;
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+  }
+  pre {
+    background: #F5F7FA;
+    padding: 1em;
+    border-radius: 3px;
+    overflow-x: auto;
+  }
+  .hljs {
+    display: block;
+    overflow-x: auto;
+    padding: 0;
+    color: #333;
+  }
+  pre code { background: none; padding: 0; }
+  blockquote {
+    border-left: 3px solid #A0AABF;
+    padding-left: 1em;
+    margin-left: 0;
+    font-style: italic;
+    color: #666;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th, td {
+    border: 1px solid #E8E8E8;
+    padding: 0.5em;
+    text-align: left;
+  }
+  th {
+    background: #F5F7FA;
+    font-weight: 600;
+  }
+  #preview .table {
+    width: auto;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+</style>
+</head>
+<body id="preview">
+<p class="has-line-data" data-line-start="0" data-line-end="1">I’ll look at the CatalogAPI code in your project folder so the answers match what’s actually there.</p>
+<p class="has-line-data" data-line-start="2" data-line-end="3">I read the CatalogAPI code in your project folder. Here are the answers, based on what’s actually in the code.</p>
+<hr>
+<h3 class="code-line has-line-data" data-line-start="6" data-line-end="7"><a id="1_Why_keep_entities_Category_separate_from_DTOs_CategoryDto_6"></a>1. Why keep entities (<code>Category</code>) separate from DTOs (<code>CategoryDto</code>)?</h3>
+<p class="has-line-data" data-line-start="8" data-line-end="9">The entity describes how data is <strong>stored</strong>. The DTO describes what the API <strong>sends to clients</strong> (the “wire” contract). Keeping them separate gives you:</p>
+<ul>
+<li class="has-line-data" data-line-start="10" data-line-end="11"><strong>A stable API contract.</strong> You can rename a column or restructure the database and clients never notice. Only the mapping in <code>CatalogMappings.cs</code> changes.</li>
+<li class="has-line-data" data-line-start="11" data-line-end="12"><strong>Control over what goes out.</strong> For example, <code>Product</code> has a <code>Category</code> navigation property, but <code>ProductDto</code> has only <code>CategoryId</code>.</li>
+<li class="has-line-data" data-line-start="12" data-line-end="13"><strong>No circular references.</strong> <code>Category.Products → Product.Category → Category…</code> would make the JSON serializer loop or throw. The DTOs are flat and can’t loop.</li>
+<li class="has-line-data" data-line-start="13" data-line-end="14"><strong>No EF behaviour leaking into the API.</strong> Entities are mutable classes that EF tracks and can lazy-load. DTOs are immutable <code>sealed record</code>s with <code>IReadOnlyList</code>, so the controller can’t accidentally change tracked data.</li>
+<li class="has-line-data" data-line-start="14" data-line-end="15"><strong>A response shaped for the client.</strong> <code>CategoryDto</code> includes its active products nested inside it, so screen 1 loads everything with one <code>GET /api/categories</code>. The service runs two flat queries and <code>ToDto(category, products)</code> combines them. Inactive products are filtered out.</li>
+<li class="has-line-data" data-line-start="15" data-line-end="17"><strong>Plain, testable mapping.</strong> It’s written as extension methods rather than AutoMapper, so it’s checked at compile time and has its own tests (<code>CatalogMappingsTests</code>).</li>
+</ul>
+<p class="has-line-data" data-line-start="17" data-line-end="18">In short: the entity belongs to the database layer, the DTO belongs to the API, and each can change without breaking the other.</p>
+<h3 class="code-line has-line-data" data-line-start="19" data-line-end="20"><a id="2_Do_ProductConfiguration_and_CategoryConfiguration_define_the_schema_indexes_and_foreign_keys_19"></a>2. Do <code>ProductConfiguration</code> and <code>CategoryConfiguration</code> define the schema, indexes and foreign keys?</h3>
+<p class="has-line-data" data-line-start="21" data-line-end="22"><strong>Yes, all three.</strong> This project creates the database with <code>EnsureCreatedAsync()</code> in <code>DatabaseInitializer</code>, so these two files effectively <em>are</em> the schema.</p>
+<table class="table table-striped table-bordered">
+<thead>
+<tr>
+<th>Line</th>
+<th>Result in SQL Server</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ToTable(&quot;Products&quot;)</code></td>
+<td>table name</td>
+</tr>
+<tr>
+<td><code>HasKey(p =&gt; p.Id)</code></td>
+<td><strong>Primary key</strong>: a <code>PRIMARY KEY</code> constraint (clustered by default on SQL Server)</td>
+</tr>
+<tr>
+<td><code>Property(p =&gt; p.Id).ValueGeneratedOnAdd()</code></td>
+<td><code>IDENTITY(1,1)</code>: the database generates the ID</td>
+</tr>
+<tr>
+<td><code>IsRequired()</code> / <code>HasMaxLength(128)</code></td>
+<td><code>NOT NULL</code>, <code>nvarchar(128)</code></td>
+</tr>
+<tr>
+<td><code>HasPrecision(10,2)</code></td>
+<td><code>decimal(10,2)</code> for the price</td>
+</tr>
+<tr>
+<td><code>Unit.HasConversion&lt;string&gt;()</code></td>
+<td>enum stored as text (<code>&quot;Carton&quot;</code>) instead of an int</td>
+</tr>
+<tr>
+<td><code>HasIndex(p =&gt; p.Slug).IsUnique()</code></td>
+<td>unique index on Slug (in both tables)</td>
+</tr>
+<tr>
+<td><code>HasIndex(c =&gt; c.SortOrder)</code> / <code>HasIndex(p =&gt; p.CategoryId)</code></td>
+<td>non-unique indexes</td>
+</tr>
+<tr>
+<td><code>HasOne(p =&gt; p.Category).WithMany(c =&gt; c.Products).HasForeignKey(p =&gt; p.CategoryId).OnDelete(Cascade)</code></td>
+<td><strong>Foreign key</strong> <code>Products.CategoryId → Categories.Id</code> with <code>ON DELETE CASCADE</code></td>
+</tr>
+</tbody>
+</table>
+<p class="has-line-data" data-line-start="35" data-line-end="36">So yes, <code>builder.HasKey</code> creates the primary key.</p>
+<p class="has-line-data" data-line-start="37" data-line-end="38">Two things an interviewer might push on:</p>
+<ul>
+<li class="has-line-data" data-line-start="38" data-line-end="39"><strong><code>HasKey</code> and the <code>CategoryId</code> index are strictly redundant.</strong> EF’s conventions already treat a property called <code>Id</code> as the key and already index foreign keys. Writing them out makes the schema explicit and readable in one place, which is a fine answer.</li>
+<li class="has-line-data" data-line-start="39" data-line-end="41"><strong><code>CategoryConfiguration</code> has no relationship code.</strong> That’s on purpose: the relationship is configured once, from the dependent side (<code>Product</code>), as the comment in the file says.</li>
+</ul>
+<h3 class="code-line has-line-data" data-line-start="41" data-line-end="42"><a id="3_When_is_OnModelCreating_called_41"></a>3. When is <code>OnModelCreating</code> called?</h3>
+<ul>
+<li class="has-line-data" data-line-start="43" data-line-end="44"><strong>Not</strong> on every request, and <strong>not</strong> in the constructor.</li>
+<li class="has-line-data" data-line-start="44" data-line-end="45">It runs <strong>once, lazily</strong>: the first time any <code>CatalogDbContext</code> instance needs the model (first query, <code>SaveChanges</code>, <code>EnsureCreated</code>, or accessing <code>.Model</code>).</li>
+<li class="has-line-data" data-line-start="45" data-line-end="47">EF then <strong>caches</strong> the built model, and every later <code>DbContext</code> instance (one per HTTP request, since it’s scoped) reuses it.</li>
+</ul>
+<p class="has-line-data" data-line-start="47" data-line-end="48">In this app, the first trigger is at startup. <code>Program.cs</code> resolves <code>DatabaseInitializer</code> and calls <code>InitializeAsync()</code>, which calls <code>EnsureCreatedAsync()</code>. That builds the model, and <code>OnModelCreating</code> → <code>ApplyConfigurationsFromAssembly(...)</code> picks up both configuration classes.</p>
+<p class="has-line-data" data-line-start="49" data-line-end="50">The model is also built at design time when you run <code>dotnet ef migrations add</code>.</p>
+<h3 class="code-line has-line-data" data-line-start="51" data-line-end="52"><a id="4_What_are_the_BuildHostnet472_BuildHostnetcore_folders_51"></a>4. What are the <code>BuildHost-net472</code> / <code>BuildHost-netcore</code> folders?</h3>
+<p class="has-line-data" data-line-start="53" data-line-end="54">They’re <strong>build output</strong>, not project code. They’re inside <code>bin/Debug/net10.0/</code> of both <code>CatalogApi</code> and <code>CatalogApi.Tests</code>. <code>bin/</code> is in <code>.gitignore</code>, so they were never part of what you submitted.</p>
+<ul>
+<li class="has-line-data" data-line-start="55" data-line-end="56"><strong>Where they come from:</strong> the <code>Microsoft.EntityFrameworkCore.Design</code> 10.0 package. It depends on Roslyn’s <code>Microsoft.CodeAnalysis.Workspaces.MSBuild</code>, which ships these helper processes.</li>
+<li class="has-line-data" data-line-start="56" data-line-end="59"><strong>What they do:</strong> EF’s design-time tools (<code>dotnet ef …</code>) use them to load and analyse your project in a separate process.
+<ul>
+<li class="has-line-data" data-line-start="57" data-line-end="58"><code>net472</code> is for projects that need Visual Studio’s .NET Framework MSBuild.</li>
+<li class="has-line-data" data-line-start="58" data-line-end="59"><code>netcore</code> is for SDK-style .NET projects like this one.</li>
+</ul>
+</li>
+<li class="has-line-data" data-line-start="59" data-line-end="60"><strong>Runtime:</strong> the running API never uses them.</li>
+<li class="has-line-data" data-line-start="60" data-line-end="62"><strong>Why the test project has them too:</strong> it references <code>CatalogApi</code>, so the files get copied along with it.</li>
+</ul>
+<p class="has-line-data" data-line-start="62" data-line-end="63">Deleting them is harmless. The next build puts them back.</p>
+<p class="has-line-data" data-line-start="64" data-line-end="65">If asked why the Design package is referenced at all: it’s what makes <code>dotnet ef migrations add</code> possible (see <code>MIGRATIONS.md</code>). <code>PrivateAssets=all</code> keeps it from flowing on as a dependency to other projects.</p>
+
+</body>
+</html>
